@@ -1,0 +1,280 @@
+{
+  "Schema": 1,
+  "RuntimeLayout": "flat-neighbors",
+  "RuntimeFiles": [
+    {
+      "Source": "src/core/claude-bodyguard.ps1",
+      "Runtime": "claude-bodyguard.ps1",
+      "Sha256": "10C8ACE0F76425E7CCC828190D12CA6D8A8C75553B3892700EF56E1DFC08C4A3",
+      "OriginalSha256": "82168EEF49315571F0655FAA0B8330738CC4A11FBA53256C2EF1E318B6C72C1A",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/core/ClaudeEntry.ps1",
+      "Runtime": "ClaudeEntry.ps1",
+      "Sha256": "95F4E02E5FF60BFD2146B19268E8E426CE675D5AF8197E7963F3E2510C89889F",
+      "OriginalSha256": "CF91B0BED34389184B719468B83C862C1671A9C4EF5D2321D848499E9471838C",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/core/GuardAdmission.ps1",
+      "Runtime": "GuardAdmission.ps1",
+      "Sha256": "35CB4FFD6E001A0D7FEDB9DB93C9DAD9824913B7C3A6AD05AC751CD52DFFBF87",
+      "OriginalSha256": "E00389E6FDCF241CC7A5A1A780DF9EE9D183EADB5178638F1DD9F96E9043D560",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/core/GuardBoundary.ps1",
+      "Runtime": "GuardBoundary.ps1",
+      "Sha256": "F4A3977FF6B45614A83885A3F85406CC3F75BBDBEA4089B064CD362B5D0726FD",
+      "OriginalSha256": "A24CD760E5D2C6E10B5FB202A10AE293C0ADF91F8B67CB0281DBC6E9C354B042",
+      "Origin": "installed-source-baseline",
+      "Transform": "known-folder-bound-current-user"
+    },
+    {
+      "Source": "src/core/GuardRouteRecovery.ps1",
+      "Runtime": "GuardRouteRecovery.ps1",
+      "Sha256": "8A5F11EB6C8AA29A41B54E51EED32549500D5B47C319AC85F90F0B4A62FFC572",
+      "OriginalSha256": "1C8AB853D028F6789D47BE0ACA1D318437D40C71EB0CED0BDEE9D8FD8E5C2D38",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/core/SwitcherHealth.ps1",
+      "Runtime": "SwitcherHealth.ps1",
+      "Sha256": "C61AB8DBD50CAED43F0CAEB948EC150ABAA3ABCE42FBA19541114BCE1D47ADF5",
+      "OriginalSha256": "D3A9247E1D8AF1CCE1877A88CB706D3310F68D3DA8B30EE1DF6F893AFE6AC5BD",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/proxy/ClashProxy.ps1",
+      "Runtime": "ClashProxy.ps1",
+      "Sha256": "F5FB457660EDAE86441856E4AAC6B4E5D2806BF975B318DEC32144D54CD3C943",
+      "OriginalSha256": "5A34E0C1407D02723FAA0DBEA66E0EDE551B954062BC0946E3680FCF553B7689",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/proxy/ClashService.ps1",
+      "Runtime": "ClashService.ps1",
+      "Sha256": "1AF4A27E68B7E3DDCB381E606683FE08060B4B377783C7E62956AE4B9D69AE8F",
+      "OriginalSha256": "548754D4880C6D476BC7CADD3BAC7966DC6DEA4FEBA5B9E87423FF7244BA1EDE",
+      "Origin": "installed-source-baseline",
+      "Transform": "known-folder-bound-current-user"
+    },
+    {
+      "Source": "src/proxy/FirefoxProxy.ps1",
+      "Runtime": "FirefoxProxy.ps1",
+      "Sha256": "FE3F8922A65B8AA22E75F225FF23AAF4A51BFBFDB1E85130E0045D8961C4D77E",
+      "OriginalSha256": "8AB59A7C99167D90DFB45DF2D942BA9511A637A736A0509526809FD9B4A2375A",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/proxy/WebRTCProbe.ps1",
+      "Runtime": "WebRTCProbe.ps1",
+      "Sha256": "0548BB82EF3EE45F4A98F396AF9EF63FD4AAB6611B8871160F8588461030959E",
+      "OriginalSha256": "E9F717B3C9C5FEA26D94B8CEBE53E700DD75205F501317E00C49A554D07F2995",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/updates/GuardEnrollment.ps1",
+      "Runtime": "GuardEnrollment.ps1",
+      "Sha256": "183372528719655CBA7E480F7295E1170205A6D2CEA0D84EBADEFA9FB63B47A8",
+      "OriginalSha256": "EC3C7B5EEAF246A6170C86F7987D5DE4237159DC50D769E1BE0EB7BBC7C2589B",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/updates/Update-GuardProtection.ps1",
+      "Runtime": "Update-GuardProtection.ps1",
+      "Sha256": "A2798D50DAE143BCC5E603C27E8072386EC179A8A0EC92346FD144EA44028F24",
+      "OriginalSha256": "FDDDA9662B6325235E12DB9467D1C7A59D5EB21043A5DB761343C8422710844C",
+      "Origin": "installed-source-baseline",
+      "Transform": "current-user-path-expression"
+    },
+    {
+      "Source": "src/continuity/GuardContinuity.ps1",
+      "Runtime": "GuardContinuity.ps1",
+      "Sha256": "71DF689918835DDEA933B7169CD52BD5D4308F8737DF06CC88E83479C8945DAE",
+      "OriginalSha256": "71600EE5AB93F6729B3ECA1112ECDE8AF7D6AF8709DB4F293E9F9A6038B67FDE",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/continuity/Set-GuardMaintenance.ps1",
+      "Runtime": "Set-GuardMaintenance.ps1",
+      "Sha256": "2C101E954B17706532A5D2B3D9C3166D2448EA487E2771DCBB0743A0E2E73E16",
+      "OriginalSha256": "EA54BA7A07AA66BD6B4AF88C0E0A55AAFF987757C19A083C4A7957E2211CC44F",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/continuity/Watch-ClaudeGuard.ps1",
+      "Runtime": "Watch-ClaudeGuard.ps1",
+      "Sha256": "C46D0E678BE4E46E1C96C249E73CD5C542661A3B2FF121434D20B0A8210B790A",
+      "OriginalSha256": "D2B0BA20C972A3B85106FC8C41BF8B8D1D1992831AD410811E4C41FBC6155BC1",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/entry/claude-switch.ps1",
+      "Runtime": "claude-switch.ps1",
+      "Sha256": "AE71941C956D3C9D43DA469848D175E92A6A58F1FD8313A31E5CF62D72F2F1BF",
+      "OriginalSha256": "DD0FB5FCD0B897BEDEF29882E2CA07880156B568F378664F9C8B1F6A59CD9F2A",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/entry/Start-ClaudeFirefox.ps1",
+      "Runtime": "Start-ClaudeFirefox.ps1",
+      "Sha256": "21863D16EA6993A172A6B526865F90E362F137D4941CB4B454DE820EDC974357",
+      "OriginalSha256": "6945143FE3EEBA0B003E45B2BF34C3BA1B743D3DA657FFEA9D12D52EA1CAD752",
+      "Origin": "installed-source-baseline",
+      "Transform": "current-user-path-expression"
+    },
+    {
+      "Source": "src/entry/Start-ClaudeProtected.ps1",
+      "Runtime": "Start-ClaudeProtected.ps1",
+      "Sha256": "0091C825CA1A14EDA529D373CBAC4B7D4F7411D7E70C2CD81CFA06B1C4B05761",
+      "OriginalSha256": "C9F7F888279AC099715089AF616E84835EC91B4FD05ECBF791590F96C682E15B",
+      "Origin": "installed-source-baseline",
+      "Transform": "current-user-path-expression"
+    },
+    {
+      "Source": "src/entry/Verify-ClaudeClashRoute.ps1",
+      "Runtime": "Verify-ClaudeClashRoute.ps1",
+      "Sha256": "804FC65A46A71D81F9502A0943D8F514FC9853AB04045A2381382EE74DD1D11B",
+      "OriginalSha256": "3B0D2680417C68B4C62607986D27B60F434D83FDF7580DCA1497D18B67DE4F44",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/Dashboard.xaml",
+      "Runtime": "Dashboard.xaml",
+      "Sha256": "D7368A979D58F7600E462FB1420BDAC68AD3F0E77BF789F9B78D257F2E5FF318",
+      "OriginalSha256": "96721751F6D965A9F4DB1043B420854CCF01A8656AFC164C032D7816BCA42BA5",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardAction.ps1",
+      "Runtime": "DashboardAction.ps1",
+      "Sha256": "5770FFEBD6A29CF08541E8864B24B24A54EA253FCB97C4691616E6250C009F26",
+      "OriginalSha256": "2A53A03CB653F27B9BD31C0A5C3C38E65C469BFD54915B24C4E1509896AC21F0",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardModel.ps1",
+      "Runtime": "DashboardModel.ps1",
+      "Sha256": "C178708D7EE73675134EDB1A2EE1F7656939279E58E3D6444A76D344AFEAE099",
+      "OriginalSha256": "54A29477ED1DAAE383C9F18EEC2579AC6E8583A00A6E71BD36ED40862C9393EF",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardPanelModel.ps1",
+      "Runtime": "DashboardPanelModel.ps1",
+      "Sha256": "B6B197A493092BF5AB8C60A068F1E5DDC1B44F92493A69D4930774D08F22D88C",
+      "OriginalSha256": "3BB877D260C1C9C3033DF9691CC6249994CD98867ECA12A1C6F1A9E85AB303C9",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardPanelProbe.ps1",
+      "Runtime": "DashboardPanelProbe.ps1",
+      "Sha256": "878C93982F92063F7F3FDD5268A4603FBF1E3193DE19A7D466FF597107FD5DB5",
+      "OriginalSha256": "01552A57B6B151F2F90FF08C62907232E14A20D21F7D2B10D0AF10BCEB33BE40",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardProbe.ps1",
+      "Runtime": "DashboardProbe.ps1",
+      "Sha256": "AF2CCFC175087B9F6716FA113E52E258F1697285DD7FF1B22F55DBD9F471F75E",
+      "OriginalSha256": "0D11E584817CAA89C5E4C8BD4FE74F52F5938BE10F116A10CED580C8668089B7",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardRtcProbe.ps1",
+      "Runtime": "DashboardRtcProbe.ps1",
+      "Sha256": "FEF7EC25B2B83770887CF491D4176F0DAE5A798574EED0ABD6B1A4E81E68B92D",
+      "OriginalSha256": "A6F53C21774ABCCF5C98FFEBF20C9F93966CC6E94AAAB8CC02A3AAC7064B660C",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/DashboardWorker.ps1",
+      "Runtime": "DashboardWorker.ps1",
+      "Sha256": "E1E766EF6138123E2B210182E9189DF14B00757F8815D3266B8D3D4C54B107BC",
+      "OriginalSha256": "0FA9CB33A832819B7C64FC4DC17373645E8B7100FE380044C7333886092544E5",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/ui/SwitcherUI.ps1",
+      "Runtime": "SwitcherUI.ps1",
+      "Sha256": "5F2F6239CB779A8DF3B97E89E09E77F94566F778B64AE01FFABF86B6E0B6B102",
+      "OriginalSha256": "B3ABEB8FC92A14F8B7FB0407637108F06D3FDC300607B5A722C5D16942BB8BC3",
+      "Origin": "installed-source-baseline",
+      "Transform": "byte-identical"
+    },
+    {
+      "Source": "src/core/GuardContext.ps1",
+      "Runtime": "GuardContext.ps1",
+      "Sha256": "D42BEB6DC88087A1A1357BE5E1D156B0CF6DE32BE0E86FD5E8FD368D8DDEDF0B",
+      "OriginalSha256": "36100FC2EE06ACA5F0E3303B572904CE58AB08B13DA25C6AB9A67B3541CDE515",
+      "Origin": "m1-state-root-decoupling",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardRuntime.ps1",
+      "Runtime": "GuardRuntime.ps1",
+      "Sha256": "9653233A73312B5C39EF196B8CD14A92C18E7F34DCBDC7A724CF5B6325E7C802",
+      "OriginalSha256": "EBC7BF3388D4AF3D517A107CD3EAFFFCE83020822D06674A03E441C98DAB029A",
+      "Origin": "m1-state-root-decoupling",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/InstallBinding.ps1",
+      "Runtime": "InstallBinding.ps1",
+      "Sha256": "00F88EEBFB6213E13477CCEE7CE302875F2C7930BF0C3AE5CC3932E3F79EE4B0",
+      "OriginalSha256": "E95C5727B0C8C1E38A5F01050E82DB4FE897AE0A91C6842D34B7B18E112636AC",
+      "Origin": "m3-install-binding",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/ui/DashboardPaths.ps1",
+      "Runtime": "DashboardPaths.ps1",
+      "Sha256": "B4D3E843424F56A1183DF0D4CC65FE2CACFDE52B6A1A3E6EE0C65F77DFD528E3",
+      "OriginalSha256": "3CA432580D1A00F018986776F4509EDAE65E3FE8A8F089704494D58ED0612523",
+      "Origin": "project-owned-ui-path-resolver",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/ui/DashboardNodes.ps1",
+      "Runtime": "DashboardNodes.ps1",
+      "Sha256": "589109C41517042A9EE028F0B9ACE626554D9A98BA5A6BA5CAEF5862A0DA33CD",
+      "OriginalSha256": "A500BDDB7AD174A7DC9FF789F1E3AEBA446964465DF827A9CA718FB2C0CCA54A",
+      "Origin": "project-owned-ui-node-scanner",
+      "Transform": "new-module"
+    }
+  ],
+  "Host": {
+    "Source": "src/continuity/QuietHost.cs",
+    "Sha256": "BD92FD07A5C8F70417D1D960B4DC3918EF076789C386318ACC783AD0ABD8DC25",
+    "Runtime": "ClaudeGuardWatchdogHost.exe",
+    "OriginalBinarySha256": "AE4A8B5E493AEA5CE1554C547FB18FC42982732AD01040A04C99D7411F38B3B8",
+    "Origin": "project-owned-csharp-source",
+    "GeneratedBindings": true,
+    "BudgetMs": 44000,
+    "OriginalSha256": "A5737AFFC32CB4CD964BA92339BA0285F2FC83FC57E9B6F95D8C647A3CCB4193"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "ExampleOnly": true,
+  "Stage": "planning-not-runtime-settings",
+  "RuntimeRoot": "%USERPROFILE%\\.claude-switcher",
+  "RequiredPrivateInputs": [
+    "guard-settings.json",
+    "admission-policy.json",
+    "protected-claude.json",
+    "protected-firefox.json",
+    "protection-admission.json",
+    "guard-continuity-policy.json"
+  ],
+  "GenerateApprovedStateFromExample": false,
+  "ControlledInstallTools": [
+    "scripts/Setup.ps1",
+    "scripts/Install.ps1",
+    "scripts/Reseal.ps1"
+  ]
+}

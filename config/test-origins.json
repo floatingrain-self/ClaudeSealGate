@@ -1,0 +1,75 @@
+{
+  "Schema": 1,
+  "Tests": [
+    {
+      "Test": "tests/regression/CardModel.ps1",
+      "OriginalSha256": "191031062866E2CA71ABD6707C341C768C3490107D85F811FDD808625285719B",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    },
+    {
+      "Test": "tests/regression/RtcModel.ps1",
+      "OriginalSha256": "ED4170AFF59BE7A2F8D020AD2A51883D353028B14EFFA5D14F7AA04B97B08197",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    },
+    {
+      "Test": "tests/regression/StunProtocol.ps1",
+      "OriginalSha256": "2C4B569C788848A8B7E0BFC0BDBB6C16CBEC11186F07C6E6BA2B26FE2468B639",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    },
+    {
+      "Test": "tests/regression/RtcAdmission.ps1",
+      "OriginalSha256": "A0C0D47DE99058DA79E86FB206561BCB6C9E66C3CC6B202FC6AF07BB0A9F3DFF",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    },
+    {
+      "Test": "tests/regression/Worker.ps1",
+      "OriginalSha256": "AE614DA12ADA21BD970C33F491DE79C000D1F6A4086D7A83958925D8A4F96036",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    },
+    {
+      "Test": "tests/regression/Refresh.ps1",
+      "OriginalSha256": "C73A453E9D82FDDF95D3476DA08BE60876DAC252E4F36B1C50053D34FA6F8E86",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    },
+    {
+      "Test": "tests/regression/Buttons.ps1",
+      "OriginalSha256": "A823FF0EAD31FBCBF739B386018575D3F54789BFE7C5B5E645021450358AEBF5",
+      "Origin": "project-owned-historical-regression",
+      "Changes": [
+        "explicit-built-source-and-output-parameters",
+        "constructed-snapshot",
+        "offscreen-window-when-applicable"
+      ]
+    }
+  ]
+}

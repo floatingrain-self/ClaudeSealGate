@@ -1,0 +1,86 @@
+// Script.js.example - STRUCTURE REFERENCE ONLY, NOT A USABLE POLICY
+//
+// This is a Clash Verge preprocessing script skeleton. ClaudeSealGate does not
+// ship a real Script.js. You must write your own, installed at:
+//   <Clash Verge config dir>\profiles\Script.js
+//
+// The guard reads only these three constants from your script:
+//   groupName, listenerName, listenerPort
+// and checks that the script contains a main() entry point and an
+// "empty-fallback": "REJECT" marker on the owned proxy group.
+//
+// Every value below is a PLACEHOLDER. Replace them with your own subscription
+// node names, server addresses and domain policy. Never commit your real
+// Script.js to a public repository.
+
+function main(config, profileName) {
+  // ---- User-specific: replace with nodes from YOUR subscription ----
+  const approvedNode = "<YOUR PRIMARY NODE NAME>";
+  const pinnedNodeServer = "<YOUR NODE SERVER HOST>";
+
+  // ---- Owned group / listener identity ----
+  // The guard reads these three constants. Keep them stable.
+  const groupName = "Claude固定线路";
+  const listenerName = "claude-only";
+  const listenerPort = 17897;
+
+  // ---- User-specific: domains you want routed through the fixed line ----
+  const domains = [
+    "anthropic.com",
+    "claude.ai",
+    "claude.com"
+  ];
+
+  // Validate before mutating. Never erase foreign groups or listeners.
+  const nodeMatches = (config.proxies || []).filter((item) => item && item.name === approvedNode);
+  if (nodeMatches.length !== 1) {
+    throw new Error("AI fixed route: approved node missing or changed");
+  }
+
+  const pinnedNode = Object.assign({}, nodeMatches[0], { server: pinnedNodeServer });
+
+  // The runtime guard (Test-ClaudeClashRuntimeGroup in ClashProxy.ps1) requires
+  // the owned Selector group to contain exactly ONE approved vless node (members.Count === 1),
+  // plus the empty-fallback REJECT marker.
+  const expectedGroup = {
+    name: groupName,
+    type: "select",
+    proxies: [approvedNode],
+    "empty-fallback": "REJECT"
+  };
+
+  const expectedListener = {
+    name: listenerName,
+    type: "http",
+    listen: "127.0.0.1",
+    port: listenerPort,
+    proxy: groupName
+  };
+
+  function sameOwnedObject(actual, expected) {
+    const a = Object.keys(actual).sort();
+    const e = Object.keys(expected).sort();
+    return a.length === e.length && a.every((k, i) => k === e[i] && actual[k] === expected[k]);
+  }
+
+  const oldGroups = config["proxy-groups"] || [];
+  const groupMatches = oldGroups.filter((item) => item && item.name === groupName);
+  if (groupMatches.length > 1 || groupMatches.some((item) => !sameOwnedObject(item, expectedGroup))) {
+    throw new Error("AI fixed route: foreign or changed group name collision");
+  }
+
+  const oldListeners = config.listeners || [];
+  const listenerMatches = oldListeners.filter((item) => item && (item.name === listenerName || item.port === listenerPort));
+  if (listenerMatches.length > 1 || listenerMatches.some((item) => !sameOwnedObject(item, expectedListener))) {
+    throw new Error("AI fixed route: foreign or changed listener name/port collision");
+  }
+
+  // Mutate only owned objects.
+  config.proxies = (config.proxies || []).map((item) => item === nodeMatches[0] ? pinnedNode : item);
+  config["proxy-groups"] = [expectedGroup].concat(oldGroups.filter((item) => !item || item.name !== groupName));
+  config.listeners = [expectedListener].concat(oldListeners.filter((item) => !item || (item.name !== listenerName && item.port !== listenerPort)));
+  config.rules = domains.map((domain) => "DOMAIN-SUFFIX," + domain + "," + groupName)
+    .concat((config.rules || []).filter((rule) => !String(rule).includes("," + groupName)));
+
+  return config;
+}

@@ -1,0 +1,32 @@
+# Local outputs may contain runtime roots, account SIDs and machine receipts.
+/.artifacts/
+/dist/
+/local/
+**/bin/
+**/obj/
+*.user
+*.log
+*.previous
+*.tmp
+*.pfx
+*.p12
+*.key
+**/accounts/
+**/backups/
+**/runtimes/
+**/guard-settings.json
+**/admission-policy.json
+**/protected-claude.json
+**/protected-firefox.json
+**/protection-admission.json
+**/guard-continuity-policy.json
+**/install-binding.json
+/.vs/
+/.vscode/
+
+# Editor/agent scratch directories must never enter the public source tree.
+.perch/
+**/.perch/
+
+# Private handoff notes must not enter the public tree.
+/HANDOFF.md

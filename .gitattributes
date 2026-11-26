@@ -1,0 +1,2 @@
+# Preserve the source snapshot byte-for-byte; PS5 Unicode scripts retain BOM.
+* -text

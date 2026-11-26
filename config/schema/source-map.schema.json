@@ -1,0 +1,24 @@
+﻿{
+  "title": "ClaudeSealGate source map",
+  "type": "object",
+  "required": ["Schema", "RuntimeLayout", "RuntimeFiles", "Host"],
+  "properties": {
+    "Schema": {"const": 1},
+    "RuntimeLayout": {"const": "flat-neighbors"},
+    "RuntimeFiles": {
+      "type": "array", "minItems": 33, "maxItems": 33,
+      "items": {
+        "type": "object",
+        "required": ["Source", "Runtime", "Sha256", "OriginalSha256", "Transform"],
+        "properties": {
+          "Source": {"type": "string", "pattern": "^src/[A-Za-z0-9_/-]+\\.(ps1|xaml)$"},
+          "Runtime": {"type": "string", "pattern": "^[A-Za-z0-9_-]+\\.(ps1|xaml)$"},
+          "Sha256": {"type": "string", "pattern": "^[A-F0-9]{64}$"},
+          "OriginalSha256": {"type": "string", "pattern": "^[A-F0-9]{64}$"},
+          "Transform": {"enum": ["byte-identical", "current-user-path-expression", "known-folder-bound-current-user", "new-module"]}
+        }
+      }
+    },
+    "Host": {"type": "object", "required": ["Source", "Runtime", "Sha256", "GeneratedBindings", "BudgetMs"]}
+  }
+}
