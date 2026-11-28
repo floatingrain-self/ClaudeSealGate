@@ -14,7 +14,7 @@ $snapshotPath=Join-Path $suite 'snapshot.json';Write-CGJson $snapshotPath $snaps
 . (Join-Path $source 'DashboardWorker.ps1')
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $rows=New-Object Collections.Generic.List[object]
-$names=@('Continuity','CardModel','RtcModel','StunProtocol','RtcAdmission','Worker','Refresh','Buttons','Context','InstallBinding','Tooling','ReviewFixes','NodeModel','CriticalFixes','ImportantBatch2A','ImportantBatch2B','ImportantBatch2C','ImportantBatch3','MinorFixes','Round2Critical','Round2ImpA','Round2ImpB','Round2Batch3','Round3Critical','Round3Remaining','Round4Fixes')
+$names=@('Continuity','CardModel','RtcModel','StunProtocol','RtcAdmission','Worker','Refresh','Buttons','Context','InstallBinding','Tooling','ReviewFixes','NodeModel','CriticalFixes','ImportantBatch2A','ImportantBatch2B','ImportantBatch2C','ImportantBatch3','MinorFixes','Round2Critical','Round2ImpA','Round2ImpB','Round2Batch3','Round3Critical','Round3Remaining','Round4Fixes','AuditFixes')
 foreach($name in $names){
  $out=New-CGExclusiveDirectory (Join-Path $suite $name)
  $test=if($name -eq 'Tooling'){Join-Path $script:CGProjectRoot 'tests\Tooling.ps1'}else{Join-Path $script:CGProjectRoot ('tests\regression\'+$name+'.ps1')}

@@ -20,13 +20,14 @@ ClaudeSealGate 是 Windows 本地守卫源码工程。它不分发任何代理�
 1. 从脚本里读取三个常量：`groupName`、`listenerName`、`listenerPort`
 2. 校验脚本结构完整，并把文件哈希写入受管清单
 
-脚本必须位于 Clash Verge 配置目录的 `profiles/Script.js`，并至少满足：
+脚本必须位于 Clash Verge 配置目录（`%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Script.js`），并至少满足：
 
 - 定义 `function main(config, profileName)`
 - 定义字符串常量 `groupName`（代理组名）
 - 定义字符串常量 `listenerName`（监听器名）
 - 定义整数常量 `listenerPort`（监听端口）
 - 构造的代理组含 `"empty-fallback": "REJECT"` 字段
+- 在 Clash 默认 `rule` 模式下，设置 `config["find-process-mode"] = "strict"` 并将 `PROCESS-NAME,claude.exe,<groupName>` 置顶于 `config.rules` 首条（或紧随单条 `AND,((NETWORK,udp),(DST-PORT,443)),REJECT` 之后）
 
 `config/examples/Script.js.example` 是一份**结构参考**，所有节点名、server 地址、域名都是占位符。它不是可直接使用的策略，部署者必须按自己的订阅和线路改写。守卫不会读取示例文件，只读取部署者安装到 Clash Verge 的真实脚本。
 

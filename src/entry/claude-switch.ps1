@@ -4,12 +4,12 @@ param([Parameter(Position=0)][string]$Command='',[Parameter(Position=1)][string]
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 
-# ============ 安装时可配置项(安装器自动改写) ============
-$PROXY_MODE = "sing-box"            # 代理客户端: clash-verge|sing-box|clashx|surge|wireguard|other|auto
-$COUNTRY_TARGET = "US"                 # 目标出口国家(安装时按出口自动识别)
-$TZ_TARGET = "Eastern Standard Time"   # Windows 时区ID
+# ============ 默认观测目标（可在 guard-settings.json 覆盖）============
+$PROXY_MODE = "clash-verge"            # 代理客户端显示名（实际健康检查从 guard-settings.json 读取）
+$COUNTRY_TARGET = ""                   # 可选期望出口国家代码（如 US；留空则仅作观测不强判）
+$TZ_TARGET = ""                        # 可选期望 Windows 时区 ID（留空则仅作提示）
 $PROXY_GROUP = "GLOBAL"                # Clash 代理组名
-# =======================================================
+# =====================================================================
 
 $hasExplicitRoots = [bool]($CodeRoot -or $TrustRoot -or $StateRoot -or $UserDataRoot)
 if ($hasExplicitRoots -and -not ($CodeRoot -and $TrustRoot -and $StateRoot -and $UserDataRoot)) {
@@ -86,7 +86,7 @@ function Get-ProxyName {
 
 # 代理客户端在线判定:按安装时识别的客户端分派;auto 任一命中即活,other 只依赖 TUN
 function Test-ProxyAlive {
-    try {$h=Get-ProxyHealth (Read-SwitcherJson (Join-Path $trustPath 'guard-settings.json')) $trustPath;return $h.Healthy} catch {return $false}
+    try {$h=Get-ProxyHealth (Read-SwitcherJson (Join-Path $trustPath 'guard-settings.json')) $trustPath -StateRoot $statePath;return $h.Healthy} catch {return $false}
 }
 
 # TUN 在线判定:198.18 假IP段优先,否则回退到任意 Up 状态的虚拟网卡(兼容 Astrill/WireGuard/OpenVPN 等)
@@ -186,7 +186,10 @@ function Invoke-CheckDetail {
     else{'规则置顶=fail:配置不可用';'DNS=warn:配置不可用，未验证'}
     $e=@{ip='';loc=''}
     if($health -and $health.Healthy -and $guard.code -eq 'ok'){$e=Get-Egress}
-    if($e.ip -and $e.loc -eq $COUNTRY_TARGET){"出口IP=ok:$($e.ip)"}else{'出口IP=fail:未取得目标地区的代理出口证据'}
+    $expectedCountry=if($detSettings -and $detSettings.PSObject.Properties['ExpectedCountry'] -and -not [string]::IsNullOrWhiteSpace([string]$detSettings.ExpectedCountry)){[string]$detSettings.ExpectedCountry}else{$COUNTRY_TARGET}
+    if(-not $e.ip){'出口IP=fail:未取得代理出口证据'}
+    elseif(-not [string]::IsNullOrWhiteSpace($expectedCountry)){if($e.loc -ieq $expectedCountry){"出口IP=ok:$($e.ip)"}else{"出口IP=fail:出口地区与目标地区不一致（当前=$($e.loc), 期望=$expectedCountry）"}}
+    else{"出口IP=ok:$($e.ip) (loc=$($e.loc))"}
     $lastipFile=Join-Path $statePath 'lastip.txt'
     $lastip=''
     if(Test-Path -LiteralPath $lastipFile -PathType Leaf){
@@ -195,7 +198,10 @@ function Invoke-CheckDetail {
     }
     if(-not $e.ip){'IP一致=warn:未获取出口'}elseif(-not $lastip){'IP一致=warn:尚无上次基线'}elseif($e.ip -eq $lastip){'IP一致=ok'}else{'IP一致=warn:出口发生变化'}
     if($e.ip){$e.ip|Out-File -LiteralPath $lastipFile -Encoding ascii -NoNewline}
-    if((Get-TimeZone).Id -eq $TZ_TARGET){'时区=ok'}else{'时区=warn:与目标时区不一致'}
+    $expectedTz=if($detSettings -and $detSettings.PSObject.Properties['ExpectedTimeZone'] -and -not [string]::IsNullOrWhiteSpace([string]$detSettings.ExpectedTimeZone)){[string]$detSettings.ExpectedTimeZone}else{$TZ_TARGET}
+    $currentTz=(Get-TimeZone).Id
+    if(-not [string]::IsNullOrWhiteSpace($expectedTz)){if($currentTz -eq $expectedTz){'时区=ok'}else{'时区=warn:与目标时区不一致'}}
+    else{"时区=warn:未配置目标时区（当前 $currentTz）"}
     '地区=warn:系统区域 '+(Get-Culture).Name+'；不据此判断网络防护'
     $v6=@(Get-NetAdapterBinding -ComponentID ms_tcpip6 -ErrorAction SilentlyContinue|Where-Object Enabled)
     if($v6.Count -eq 0){'IPv6=ok:当前网卡绑定已关闭'}else{'IPv6=warn:存在已启用绑定，需单独验收 IPv6 路径'}

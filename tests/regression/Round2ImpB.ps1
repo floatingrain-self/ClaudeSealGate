@@ -262,8 +262,8 @@ function Get-ClaudeFirefoxProxyStatus($Settings,[string]$TrustRoot='',[string]$S
 `$ErrorActionPreference='Stop'
 function Get-AuthenticodeSignature{param([string]`$LiteralPath) [pscustomobject]@{Status='Valid';SignerCertificate=[pscustomobject]@{Subject='CN=Mozilla Corporation, O=Mozilla Corporation'}} }
 function Get-NetFirewallRule{param(`$PolicyStore,`$Group,`$ErrorAction) @([pscustomobject]@{Name='R1'}) }
-function Get-NetFirewallProfile{param(`$PolicyStore) @() }
-function Get-Service{param(`$Name,`$ErrorAction) @() }
+function Get-NetFirewallProfile{param(`$PolicyStore,`$ErrorAction) @('Domain','Private','Public'|ForEach-Object {[pscustomobject]@{Name=`$_;Enabled=`$true;AllowLocalFirewallRules='True'}}) }
+function Get-Service{param(`$Name,`$ErrorAction) @('MpsSvc','BFE'|ForEach-Object {[pscustomobject]@{Name=`$_;Status='Running'}}) }
 & '$(Join-Path $d13 'Start-ClaudeFirefox.ps1')' -ValidateOnly -Base '$d13' | ConvertTo-Json -Compress
 "@,(New-Object Text.UTF8Encoding($true)))
     $rOk13=Run-PsChild @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',$drv13)

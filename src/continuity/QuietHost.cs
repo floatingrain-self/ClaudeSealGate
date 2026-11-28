@@ -75,6 +75,7 @@ sealed class Tail {
 }
 static class QuietHost {
  static string NormRoot(string p){string full=Path.GetFullPath(p);if(full.Length==3 && full[1]==':' && full[2]==Path.DirectorySeparatorChar)return full;return full.TrimEnd(Path.DirectorySeparatorChar);}
+ static string QuoteArg(string value){if(value==null)return "\"\"";var sb=new StringBuilder("\"");int bs=0;for(int i=0;i<value.Length;i++){char c=value[i];if(c=='\\'){bs++;continue;}if(c=='"'){sb.Append('\\',bs*2+1).Append('"');bs=0;continue;}if(bs>0){sb.Append('\\',bs);bs=0;}sb.Append(c);}if(bs>0)sb.Append('\\',bs*2);return sb.Append('"').ToString();}
  static void PlainFile(string path){if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new Refusal("source-unverified","Linked path refused");}
  static void PlainAncestors(string path){
   string cur=NormRoot(path);
@@ -149,9 +150,9 @@ static class QuietHost {
    jobList=Marshal.AllocHGlobal(IntPtr.Size);Marshal.WriteIntPtr(jobList,job);
    Native.Check(Native.UpdateProcThreadAttribute(attributes,0,new IntPtr(0x2000D),jobList,new IntPtr(IntPtr.Size),IntPtr.Zero,IntPtr.Zero),"AtomicJobList");
    var startup=new Native.SIX();startup.Startup.cb=Marshal.SizeOf(typeof(Native.SIX));startup.Attributes=attributes;startup.Startup.flags=0x100;startup.Startup.input=input;startup.Startup.output=write;startup.Startup.error=write;
-   var command=new StringBuilder("\""+engine+"\" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File \""+script+"\"");
+   var command=new StringBuilder(QuoteArg(engine)+" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "+QuoteArg(script));
    if(!String.Equals(codeRoot,stateRoot,StringComparison.OrdinalIgnoreCase))
-    command.Append(" -CodeRoot \"").Append(codeRoot).Append("\" -StateRoot \"").Append(stateRoot).Append("\"");
+    command.Append(" -CodeRoot ").Append(QuoteArg(codeRoot)).Append(" -StateRoot ").Append(QuoteArg(stateRoot));
    Native.Check(Native.CreateProcess(engine,command,IntPtr.Zero,IntPtr.Zero,true,0x08080004,IntPtr.Zero,codeRoot,ref startup,out child),"CreateSuspendedNoConsole");
    bool member;Native.Check(Native.IsProcessInJob(child.Process,job,out member) && member,"VerifyAtomicJobMembership");assigned=true;receipt.ChildPid=child.Pid;
    int session;Native.Check(Native.ProcessIdToSessionId(child.Pid,out session),"QueryChildSession");receipt.ChildSessionId=session;

@@ -86,7 +86,7 @@ try{
   $plan=Read-ClaudeUpgradeReviewedPlan $PlanPath $ReviewedSha256
   if(-not(Test-ClaudeUpgradePlanCurrent $trustPath $plan $settings -TrustRoot $trustPath)){throw 'Plan expired or inputs changed; generate and review a fresh proposal'}
   $state=Get-ClaudeAdmissionGenerationStatus $trustPath $settings;$next=New-ClaudeUpgradeManifests $state.Manifest $state.Firefox $plan.Snapshot $state.Policy $plan.Generation
-  $roots+=@(Get-ClaudeUpgradeProtectedRoots $next.Claude $policy $package $next.Firefox)
+  $roots+=@(Get-ClaudeUpgradeProtectedRoots $next.Claude $policy $package $plan.Snapshot)
   if($plan.Snapshot -and $plan.Snapshot.PSObject.Properties['Programs'] -and $plan.Snapshot.Programs){
    $protectedNames+=@($plan.Snapshot.Programs|Where-Object {$_ -and $_.PSObject.Properties['Path'] -and $_.Path}|ForEach-Object {Split-Path $_.Path -Leaf})
   }

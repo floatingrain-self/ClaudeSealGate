@@ -287,7 +287,7 @@ if($em.Schema -ne 1 -or $em.Status -ne 'configured' -or ($em.Group -ne 'ClaudeNo
             . (Join-Path $PSScriptRoot 'DashboardWorker.ps1')
             $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe';$helper=Join-Path $PSScriptRoot 'DashboardRtcProbe.ps1'
             $rtcRootArgs=Get-DashboardRootArgs $ctx
-            $helperArguments="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$helper`" -RunId $RunId -RunDirectory `"$RunDirectory`" -InstallBase `"$InstallBase`"$rtcRootArgs -EnableTls"
+            $helperArguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+(ConvertTo-DashboardCommandLineArg $helper)+' -RunId '+$RunId+' -RunDirectory '+(ConvertTo-DashboardCommandLineArg $RunDirectory)+' -InstallBase '+(ConvertTo-DashboardCommandLineArg $InstallBase)+$rtcRootArgs+' -EnableTls'
             $child=Start-DashboardProcess -FilePath $native -NoNewWindow -PassThru -ArgumentList $helperArguments
             $rtcWatch=[Diagnostics.Stopwatch]::StartNew()
             while(-not $child.HasExited -and $rtcWatch.ElapsedMilliseconds -lt 90000){

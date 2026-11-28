@@ -314,10 +314,10 @@ function Begin-Probe([string]$Mode,[string]$CheckId='',[switch]$Force) {
     New-Item -ItemType Directory -Path $directory -Force|Out-Null
     if(Test-Path -LiteralPath (Join-Path $directory 'cancel')){Remove-Item -LiteralPath (Join-Path $directory 'cancel') -Force}
     $worker=Join-Path $PSScriptRoot 'DashboardPanelProbe.ps1'
-    $arguments="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$worker`" -RunId $id -Mode $Mode -RunDirectory `"$directory`" -InstallBase `"$BASE`""
+    $arguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+(ConvertTo-DashboardCommandLineArg $worker)+' -RunId '+$id+' -Mode '+$Mode+' -RunDirectory '+(ConvertTo-DashboardCommandLineArg $directory)+' -InstallBase '+(ConvertTo-DashboardCommandLineArg $BASE)
     $arguments+=$rootArgs
-    if($Mode -eq 'Card'){$arguments+=' -CheckId '+$CheckId}
-    if($reuseFile){$arguments+=' -ReuseFile "'+$reuseFile+'"'}
+    if($Mode -eq 'Card'){$arguments+=' -CheckId '+(ConvertTo-DashboardCommandLineArg $CheckId)}
+    if($reuseFile){$arguments+=' -ReuseFile '+(ConvertTo-DashboardCommandLineArg $reuseFile)}
     $p=Start-DashboardProcess -FilePath $native -NoNewWindow -ArgumentList $arguments -RedirectStandardError (Join-Path $directory 'worker-error.txt') -PassThru
     $script:CurrentJob=@{Id=$id;Mode=$Mode;Directory=$directory;Process=$p;Deadline=(Get-Date).AddSeconds(210);LastStamp=0;Terminal=$false;CheckId=$CheckId;Targets=$pendingTargets;ReuseIds=$reuseIds}
     Message $(if($Mode -eq 'Full' -and $reuseIds.Count){'增量检测：复用 '+$reuseIds.Count+' 项未过期结果，只重算其余项。'}elseif($Mode -eq 'Full'){'正在全部检测；浏览器项目仍须满足原网络准入。'}elseif($Mode -eq 'Card'){'正在检测：'+(@(Get-DashboardDefinitions|Where-Object Id -eq $CheckId)[0].Title)}else{'正在后台读取本机状态…'})
@@ -332,7 +332,7 @@ function Begin-GuardProbe {
     New-Item -ItemType Directory -Path $directory -Force|Out-Null
     if(Test-Path -LiteralPath (Join-Path $directory 'cancel')){Remove-Item -LiteralPath (Join-Path $directory 'cancel') -Force}
     $worker=Join-Path $PSScriptRoot 'DashboardPanelProbe.ps1'
-    $gargs="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$worker`" -RunId $id -Mode Guard -RunDirectory `"$directory`" -InstallBase `"$BASE`""
+    $gargs='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+(ConvertTo-DashboardCommandLineArg $worker)+' -RunId '+$id+' -Mode Guard -RunDirectory '+(ConvertTo-DashboardCommandLineArg $directory)+' -InstallBase '+(ConvertTo-DashboardCommandLineArg $BASE)
     $gargs+=$rootArgs
     $p=Start-DashboardProcess -FilePath $native -NoNewWindow -ArgumentList $gargs -PassThru
     $script:GuardJob=@{Id=$id;Mode='Guard';Directory=$directory;Process=$p;Deadline=(Get-Date).AddSeconds(15);LastStamp=0;Terminal=$false;Targets=@('guard')}
@@ -384,9 +384,9 @@ function Begin-Action([string]$Verb,[string]$Account='') {
     if($script:CurrentJob -or $script:ActionJob -or $script:QueuedAction -or $script:Closing){return}
     if($script:GuardJob){$script:QueuedAction=@{Kind='Action';Verb=$Verb;Account=$Account};Request-GuardCancel;Message '正在结束当前状态读取，随后执行操作…';Set-BusyControls;return}
     $dir=Join-Path $BASE ('dashboard-runs\action-'+[guid]::NewGuid().ToString('N'));$p=$null;try{New-Item -ItemType Directory -Path $dir -Force|Out-Null
-    $argsText="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$CORE`" $Verb"
-    if($Account){$argsText+=" $Account"}
-    if($ctx['Mode'] -ceq 'separated'){$argsText+=$rootArgs}else{$argsText+=" -Base `"$BASE`""}
+    $argsText='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+(ConvertTo-DashboardCommandLineArg $CORE)+' '+$Verb
+    if($Account){$argsText+=' '+$Account}
+    if($ctx['Mode'] -ceq 'separated'){$argsText+=$rootArgs}else{$argsText+=' -Base '+(ConvertTo-DashboardCommandLineArg $BASE)}
     $p=Start-Process -FilePath $native -NoNewWindow -ArgumentList $argsText -RedirectStandardOutput (Join-Path $dir 'output.txt') -RedirectStandardError (Join-Path $dir 'error.txt') -PassThru
     $script:ActionJob=@{Kind='Switch';Process=$p;Directory=$dir;Verb=$Verb;Account=$Account;Deadline=(Get-Date).AddSeconds(180);TimedOut=$false}
     $controls.ActionOutcome.Visibility='Collapsed'
@@ -423,7 +423,7 @@ function Start-CardRepair([string]$Id){
  try{
  $run=[guid]::NewGuid().ToString('N');$dir=Join-Path $BASE ('dashboard-runs\action-'+$run);New-Item -ItemType Directory -Path $dir -Force|Out-Null
  $worker=Join-Path $PSScriptRoot 'DashboardAction.ps1'
- $arguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "{0}" -RunId {1} -CheckId {2} -RunDirectory "{3}" -InstallBase "{4}"' -f $worker,$run,$Id,$dir,$BASE
+ $arguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+(ConvertTo-DashboardCommandLineArg $worker)+' -RunId '+$run+' -CheckId '+$Id+' -RunDirectory '+(ConvertTo-DashboardCommandLineArg $dir)+' -InstallBase '+(ConvertTo-DashboardCommandLineArg $BASE)
  $arguments+=$rootArgs
  $p=Start-DashboardProcess -FilePath $native -NoNewWindow -ArgumentList $arguments -PassThru
  $script:ActionJob=@{Kind='Repair';Id=$run;CheckId=$Id;Directory=$dir;Process=$p;Mode='Repair';Deadline=(Get-Date).AddSeconds(60)}
@@ -815,14 +815,15 @@ try {
 $initialTheme=if($Theme -iin @('light','dark')){$Theme.ToLowerInvariant()}else{''}
 function Save-DashboardTheme([string]$Name){
  # 主题文件也是 StateRoot 里的固定成员，必须走与其它状态文件相同的写入纪律：
- # 拒绝重解析点/硬链接目标、排他建临时文件、原子替换、失败清理临时文件。
+ # 钉住父目录、拒绝重解析点/硬链接目标、排他建临时文件、替换前复核、原子替换、失败清理临时文件。
  # 直接 WriteAllText 会跟随链接写到别处，也会在并发时留下半截文件。
  $resolved=if($Name -ceq 'dark'){'dark'}else{'light'}
  $dir=if($ctx){Resolve-DashboardPath $ctx 'dashboard-theme.txt'}else{Join-Path $BASE 'dashboard-theme.txt'}
  if(-not $dir){return}
- $parent=Split-Path -Parent $dir
+ $fullPath=[IO.Path]::GetFullPath($dir)
+ $parent=[IO.Path]::GetDirectoryName($fullPath)
  if(-not (Test-Path -LiteralPath $parent -PathType Container)){return}
- $cursor=$parent;$guard=0
+ $cursor=if($parent -cmatch '^[A-Za-z]:\\$'){$parent}else{$parent.TrimEnd('\')};$guard=0
  while($cursor -and $guard -lt 64){
   $guard++
   if(Test-Path -LiteralPath $cursor){
@@ -833,18 +834,37 @@ function Save-DashboardTheme([string]$Name){
   if(-not $up -or $up -ceq $cursor){break}
   $cursor=$up
  }
- if(Test-Path -LiteralPath $dir){
-  $ti=Get-Item -LiteralPath $dir -Force -ErrorAction Stop
-  if($ti.PSIsContainer){throw 'Theme path is a directory'}
-  if(($ti.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw 'Theme file is a reparse point'}
- }
- $bytes=(New-Object Text.UTF8Encoding($false)).GetBytes($resolved)
- $tmp=$dir+'.'+$PID+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+ $pi=Get-Item -LiteralPath $parent -Force -ErrorAction Stop
+ if(-not $pi.PSIsContainer -or ($pi.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Theme directory is not a regular directory: '+$parent)}
+ Initialize-SwitcherFileGuard
+ $pin=[ClaudeSwitcherFileGuard]::OpenPinnedDirectory($parent)
+ $tmp=''
  try{
+  [ClaudeSwitcherFileGuard]::AssertRegularFileOrMissing($fullPath)
+  $bytes=(New-Object Text.UTF8Encoding($false)).GetBytes($resolved)
+  $tmp=$fullPath+'.'+$PID+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
   $fs=[IO.File]::Open($tmp,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
   try{$fs.Write($bytes,0,$bytes.Length);$fs.Flush($true)}finally{$fs.Dispose()}
-  if(Test-Path -LiteralPath $dir){[IO.File]::Replace($tmp,$dir,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$dir)}
- }finally{if(Test-Path -LiteralPath $tmp){Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue}}
+  for($attempt=0;$attempt -lt 5;$attempt++){
+   try{
+    if([IO.File]::Exists($fullPath)){
+     [ClaudeSwitcherFileGuard]::AssertRegularFileOrMissing($fullPath)
+     [IO.File]::Replace($tmp,$fullPath,[System.Management.Automation.Language.NullString]::Value)
+    }else{
+     [ClaudeSwitcherFileGuard]::AssertRegularFileOrMissing($fullPath)
+     [IO.File]::Move($tmp,$fullPath)
+    }
+    return
+   }catch{
+    $failure=$_.Exception.GetBaseException();$code=$failure.HResult -band 65535
+    if($failure -is [IO.IOException] -and $code -in @(32,33,183) -and $attempt -lt 4){Start-Sleep -Milliseconds 35;continue}
+    throw
+   }
+  }
+ }finally{
+  if($tmp -and (Test-Path -LiteralPath $tmp)){Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue}
+  if($pin){$pin.Dispose()}
+ }
 }
 function Read-DashboardTheme {
  $tf=if($ctx){Resolve-DashboardPath $ctx 'dashboard-theme.txt'}else{Join-Path $BASE 'dashboard-theme.txt'}

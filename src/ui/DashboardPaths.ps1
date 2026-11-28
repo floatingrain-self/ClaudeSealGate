@@ -160,11 +160,18 @@ function Get-DashboardRoot {
     return [string]$Paths[$field]
 }
 
+function ConvertTo-DashboardCommandLineArg {
+    <# 按 Windows CommandLineToArgvW 规则引用单个命令行参数，正确转义引号及尾随反斜杠（如盘符根 F:\）。 #>
+    param([AllowEmptyString()][string]$Value = '')
+    if ($null -eq $Value) { $Value = '' }
+    return '"' + (($Value -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"'
+}
+
 function Get-DashboardRootArgs {
     <# 仅在 separated 模式下拼接显式四根参数；legacy 模式返回空串，避免传出四个相同路径。 #>
     param([Parameter(Mandatory=$true)]$Paths)
     if ($Paths['Mode'] -cne 'separated') { return '' }
-    return ' -CodeRoot "' + $Paths['CodeRoot'] + '" -TrustRoot "' + $Paths['TrustRoot'] + '" -StateRoot "' + $Paths['StateRoot'] + '" -UserDataRoot "' + $Paths['UserDataRoot'] + '"'
+    return ' -CodeRoot ' + (ConvertTo-DashboardCommandLineArg $Paths['CodeRoot']) + ' -TrustRoot ' + (ConvertTo-DashboardCommandLineArg $Paths['TrustRoot']) + ' -StateRoot ' + (ConvertTo-DashboardCommandLineArg $Paths['StateRoot']) + ' -UserDataRoot ' + (ConvertTo-DashboardCommandLineArg $Paths['UserDataRoot'])
 }
 
 function New-DashboardGuardContext {

@@ -23,4 +23,13 @@ foreach($file in $files){
  }
  if($file.Extension -eq '.xaml'){$null=[xml]$text.TrimStart([char]65279)}
 }
+$gcPath=Resolve-CGChild $script:CGProjectRoot 'src/core/GuardContext.ps1'
+$gcTokens=$null;$gcErrors=$null
+$gcAst=[Management.Automation.Language.Parser]::ParseFile($gcPath,[ref]$gcTokens,[ref]$gcErrors)
+$smAssign=@($gcAst.FindAll({param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -ceq '$stateModules'},$true))
+if($smAssign.Count -ne 1){throw 'GuardContext.ps1 must define a single $stateModules array'}
+$gcModules=@($smAssign[0].Right.FindAll({param($n) $n -is [Management.Automation.Language.StringConstantExpressionAst]},$true)|ForEach-Object {$_.Value})
+$sealDef=Read-CGJson (Resolve-CGChild $script:CGProjectRoot 'config/seal-manifest.json')
+$manifestModules=@($sealDef.LegacyStateModules.Names)
+if($gcModules.Count -ne $manifestModules.Count -or @(Compare-Object -CaseSensitive -ReferenceObject $manifestModules -DifferenceObject $gcModules).Count -gt 0){throw 'GuardContext.ps1 $stateModules diverges from config/seal-manifest.json LegacyStateModules.Names'}
 [pscustomobject]@{Passed=$true;PublicFiles=$files.Count;PowerShellParsed=$parsed;UnicodeScriptsWithBom=$unicode;KnownPrivatePatterns=0;Scope='source tree only; ignored local artifacts excluded; not a full credential audit'}

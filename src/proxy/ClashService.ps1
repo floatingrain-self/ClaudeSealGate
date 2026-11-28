@@ -239,10 +239,73 @@ function Get-ClaudeServiceFullStatus($Settings,[string]$StateRoot=''){
   $result.RouteObservedUtc=$proof.ObservedUtc;$result.RouteProofStamp=Get-ClaudeClashFileStamp $proofPath
   $result.CoreMode=$general.mode;$result.ModePolicy=$modePolicy;$result.RuleProcessPinValid=[bool]$spec.RuleProcessPinValid
   $result.ClashGroupName=$Settings.ClashGroupName;$result.ClashNodeName=$Settings.ClashNodeName
- }catch{}
+ }catch{$script:ClaudeServiceCredentialCache=$null}
  $result.Code=$code;$result.ElapsedMs=$clock.ElapsedMilliseconds;$result.CheckedUtc=[datetime]::UtcNow.ToString('o');if(-not $result.Healthy){$result.Reasons=@('Clash service verification: '+$code)}
  try{$result.Diagnostic=Complete-ClaudeServiceFullTiming $fullTiming $result}catch{}
  [pscustomobject]$result
+}
+function Test-ClaudeServiceNoReparsePath([string]$Path){
+ $full=[IO.Path]::GetFullPath($Path)
+ $cursor=if($full -cmatch '^[A-Za-z]:\\$'){$full}else{$full.TrimEnd('\')}
+ $guard=0
+ while($cursor -and $guard -lt 64){
+  $guard++
+  if(Test-Path -LiteralPath $cursor){
+   $ci=Get-Item -LiteralPath $cursor -Force -ErrorAction Stop
+   if(($ci.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ('Dedicated configuration traverses a reparse point: '+$cursor)}
+  }
+  $up=[IO.Path]::GetDirectoryName($cursor)
+  if(-not $up -or $up -ceq $cursor){break}
+  $cursor=$up
+ }
+}
+function Get-ClaudeServiceControllerCredential($Settings,$VerifiedState){
+ if(-not(Get-Variable -Name ClaudeServiceCredentialCache -Scope Script -ErrorAction SilentlyContinue)){$script:ClaudeServiceCredentialCache=$null}
+ try{
+  if($null -eq $Settings -or $null -eq $VerifiedState){throw 'Dedicated configuration stamp missing'}
+  $cfgPath=[string]$Settings.ClashConfigPath
+  $stamp=$VerifiedState.ConfigStamp
+  if([string]::IsNullOrWhiteSpace($cfgPath) -or $null -eq $stamp -or $null -eq $stamp.Length -or $null -eq $stamp.LastWriteTicks){throw 'Dedicated configuration stamp missing'}
+  $fullCfgPath=[IO.Path]::GetFullPath($cfgPath)
+  $fp=Get-ClaudeClashSettingsFingerprint $Settings
+  if($script:ClaudeServiceCredentialCache -and $script:ClaudeServiceCredentialCache.Path -ieq $fullCfgPath -and $script:ClaudeServiceCredentialCache.Fingerprint -ceq $fp -and $script:ClaudeServiceCredentialCache.Length -eq $stamp.Length -and $script:ClaudeServiceCredentialCache.Ticks -eq $stamp.LastWriteTicks){
+   return [string]$script:ClaudeServiceCredentialCache.Credential
+  }
+  $script:ClaudeServiceCredentialCache=$null
+  Test-ClaudeServiceNoReparsePath $fullCfgPath
+  $cfgItem=Get-Item -LiteralPath $fullCfgPath -Force -ErrorAction Stop
+  if($cfgItem.PSIsContainer -or (($cfgItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) -or $cfgItem.Length -gt 2097152){throw 'Dedicated configuration file invalid'}
+  $preStamp=[pscustomobject]@{Length=$cfgItem.Length;LastWriteTicks=$cfgItem.LastWriteTimeUtc.Ticks}
+  if(-not (Test-ClaudeClashSameStamp $stamp $preStamp)){throw 'Dedicated configuration changed before credential read'}
+  $cfgText=''
+  $fs=[IO.File]::Open($fullCfgPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+  try{
+   if($fs.Length -gt 2097152 -or $fs.Length -ne $stamp.Length){throw 'Dedicated configuration file invalid'}
+   $ms=New-Object IO.MemoryStream
+   try{
+    $buf=New-Object byte[] 16384
+    while(($n=$fs.Read($buf,0,$buf.Length)) -gt 0){
+     if(($ms.Length + $n) -gt 2097152){throw 'Dedicated configuration file invalid'}
+     $ms.Write($buf,0,$n)
+    }
+    if($ms.Length -ne $stamp.Length){throw 'Dedicated configuration changed during credential read'}
+    $cfgText=(New-Object Text.UTF8Encoding($false)).GetString($ms.ToArray()).TrimStart([char]0xFEFF)
+   }finally{$ms.Dispose()}
+  }finally{$fs.Dispose()}
+  $spec=Get-ClaudeClashConfigSpec $cfgText $Settings
+  if(-not $spec.Valid){throw 'Dedicated configuration intent invalid'}
+  Test-ClaudeServiceNoReparsePath $fullCfgPath
+  $afterItem=Get-Item -LiteralPath $fullCfgPath -Force -ErrorAction Stop
+  if($afterItem.PSIsContainer -or (($afterItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) -or $afterItem.Length -gt 2097152){throw 'Dedicated configuration file invalid'}
+  $afterStamp=[pscustomobject]@{Length=$afterItem.Length;LastWriteTicks=$afterItem.LastWriteTimeUtc.Ticks}
+  if(-not (Test-ClaudeClashSameStamp $stamp $afterStamp)){throw 'Dedicated configuration changed during credential read'}
+  $cred=[string]$spec.Credential
+  $script:ClaudeServiceCredentialCache=@{Path=$fullCfgPath;Fingerprint=$fp;Length=$stamp.Length;Ticks=$stamp.LastWriteTicks;Credential=$cred}
+  return $cred
+ }catch{
+  $script:ClaudeServiceCredentialCache=$null
+  throw
+ }
 }
 function Get-ClaudeServiceRuntimeStatus($Settings,$VerifiedState,[string]$StateRoot=''){
  $watch=[Diagnostics.Stopwatch]::StartNew();$healthy=$false;$code='service-runtime-unverified'
@@ -254,16 +317,17 @@ function Get-ClaudeServiceRuntimeStatus($Settings,$VerifiedState,[string]$StateR
   if(-not (Test-ClaudeClashSameStamp $VerifiedState.RouteProofStamp (Get-ClaudeClashFileStamp (Get-ClaudeServiceProofPath $StateRoot)))){$code='route-proof-changed';throw 'Route proof changed'}
   $state=Get-ClaudeServiceState $Settings
   if($state.CorePid -ne $VerifiedState.CorePid -or $state.CoreStartUtc -cne $VerifiedState.CoreStartUtc -or $state.Generation -ne $VerifiedState.ServiceGeneration -or $state.DesiredGeneration -ne $VerifiedState.DesiredGeneration -or $state.Service.Pid -ne $VerifiedState.ServicePid -or -not (Test-ClaudeServiceListener $state $Settings)){$code='service-core-changed';throw 'Current owner core changed'}
+  $credential=Get-ClaudeServiceControllerCredential $Settings $VerifiedState
   $code='runtime-mode-or-global-route-unverified'
-  $live=Invoke-ClaudeServicePipe $state.CorePipe $state.CorePid 'GET' '/configs' '' '' 400
-  $inventory=Invoke-ClaudeServicePipe $state.CorePipe $state.CorePid 'GET' '/proxies' '' '' 400
+  $live=Invoke-ClaudeServicePipe $state.CorePipe $state.CorePid 'GET' '/configs' '' $credential 400
+  $inventory=Invoke-ClaudeServicePipe $state.CorePipe $state.CorePid 'GET' '/proxies' '' $credential 400
   $modePolicy=Test-ClaudeClashModePolicy $live.mode $inventory $Settings
   if(-not $modePolicy.Valid){throw 'Current mode or selected Global route differs'}
   $code='runtime-process-pin-unverified'
   if(-not(Test-ClaudeClashProcessPolicy $live ([bool]$VerifiedState.RuleProcessPinValid))){throw 'Current Rule process pin or discovery differs'}
   if($watch.ElapsedMilliseconds -gt 2000){$code='runtime-budget-exceeded';throw 'Runtime budget exceeded'}
   $healthy=$true;$code='ok'
- }catch{}
+ }catch{$script:ClaudeServiceCredentialCache=$null}
  [pscustomobject]@{Healthy=$healthy;Code=$code;Reasons=$(if($healthy){@()}else{@('Clash service runtime: '+$code)});CheckedUtc=[datetime]::UtcNow.ToString('o');ElapsedMs=$watch.ElapsedMilliseconds;TunRequired=$false}
 }
 

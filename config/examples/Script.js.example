@@ -6,8 +6,11 @@
 //
 // The guard reads only these three constants from your script:
 //   groupName, listenerName, listenerPort
-// and checks that the script contains a main() entry point and an
-// "empty-fallback": "REJECT" marker on the owned proxy group.
+// and checks that the script contains a main() entry point, an
+// "empty-fallback": "REJECT" marker on the owned proxy group, and (for Clash
+// rule mode) config["find-process-mode"] = "strict" plus
+// "PROCESS-NAME,claude.exe," + groupName at the top of config.rules (or
+// immediately after "AND,((NETWORK,udp),(DST-PORT,443)),REJECT").
 //
 // Every value below is a PLACEHOLDER. Replace them with your own subscription
 // node names, server addresses and domain policy. Never commit your real
@@ -57,10 +60,17 @@ function main(config, profileName) {
     proxy: groupName
   };
 
+  function sameOwnedValue(a, b) {
+    if (Array.isArray(a) || Array.isArray(b)) {
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, idx) => sameOwnedValue(v, b[idx]));
+    }
+    return a === b;
+  }
+
   function sameOwnedObject(actual, expected) {
     const a = Object.keys(actual).sort();
     const e = Object.keys(expected).sort();
-    return a.length === e.length && a.every((k, i) => k === e[i] && actual[k] === expected[k]);
+    return a.length === e.length && a.every((k, i) => k === e[i] && sameOwnedValue(actual[k], expected[k]));
   }
 
   const oldGroups = config["proxy-groups"] || [];
@@ -75,12 +85,25 @@ function main(config, profileName) {
     throw new Error("AI fixed route: foreign or changed listener name/port collision");
   }
 
-  // Mutate only owned objects.
+  function targetsGroup(rule, target) {
+    const parts = String(rule).split(",").map((part) => part.trim());
+    let idx = parts.length - 1;
+    while (idx >= 3 && (parts[idx] === "no-resolve" || parts[idx] === "src")) {
+      idx -= 1;
+    }
+    return idx >= 1 && parts[idx] === target;
+  }
+
+  // Mutate only owned objects. Enforce strict process discovery and pin
+  // PROCESS-NAME,claude.exe,<groupName> at index 0 for Clash rule mode.
+  const processPinRule = "PROCESS-NAME,claude.exe," + groupName;
+  const domainRules = domains.map((domain) => "DOMAIN-SUFFIX," + domain + "," + groupName);
+  config["find-process-mode"] = "strict";
   config.proxies = (config.proxies || []).map((item) => item === nodeMatches[0] ? pinnedNode : item);
   config["proxy-groups"] = [expectedGroup].concat(oldGroups.filter((item) => !item || item.name !== groupName));
   config.listeners = [expectedListener].concat(oldListeners.filter((item) => !item || (item.name !== listenerName && item.port !== listenerPort)));
-  config.rules = domains.map((domain) => "DOMAIN-SUFFIX," + domain + "," + groupName)
-    .concat((config.rules || []).filter((rule) => !String(rule).includes("," + groupName)));
+  config.rules = [processPinRule].concat(domainRules)
+    .concat((config.rules || []).filter((rule) => !targetsGroup(rule, groupName)));
 
   return config;
 }

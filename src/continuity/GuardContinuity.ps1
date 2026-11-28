@@ -5,8 +5,13 @@ function Get-ClaudeContinuityTaskShape([string]$Xml){
  foreach($n in @($doc.SelectNodes('/t:Task/t:Settings/t:Enabled',$ns))){[void]$n.ParentNode.RemoveChild($n)}
  Get-ClaudeContinuityHash ((New-Object Text.UTF8Encoding($false)).GetBytes($doc.DocumentElement.OuterXml))
 }
+function Format-ClaudeContinuityRoot([string]$Path){
+ $full=[IO.Path]::GetFullPath($Path)
+ if($full -cnotmatch '^[A-Za-z]:\\$'){$full=$full.TrimEnd('\')}
+ $full
+}
 function Assert-ClaudeContinuitySafeAncestors([string]$Path,[string]$Label){
- $cursor=[IO.Path]::GetFullPath($Path).TrimEnd('\');$guard=0
+ $cursor=Format-ClaudeContinuityRoot $Path;$guard=0
  while($cursor -and $guard -lt 64){
   $guard++
   if(Test-Path -LiteralPath $cursor){$item=Get-Item -LiteralPath $cursor -Force -ErrorAction Stop;if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ($Label+' traverses a reparse point: '+$cursor)}}
@@ -42,8 +47,8 @@ function Read-ClaudeContinuityPolicy {
         [Parameter(ParameterSetName='Roots',Mandatory=$true)][string]$TrustRoot
     )
  if ($PSCmdlet.ParameterSetName -eq 'Roots') { $codePath=$CodeRoot; $trustPath=$TrustRoot } else { $codePath=$Base; $trustPath=$Base }
- $codeNorm=[IO.Path]::GetFullPath($codePath);if($codeNorm -cnotmatch '^[A-Za-z]:\\$'){$codeNorm=$codeNorm.TrimEnd('\')}
- $baseFull=[IO.Path]::GetFullPath($trustPath).TrimEnd('\');Assert-ClaudeContinuitySafeAncestors $baseFull 'Continuity TrustRoot';Assert-ClaudeContinuitySafeAncestors $codeNorm 'Continuity CodeRoot'
+ $codeNorm=Format-ClaudeContinuityRoot $codePath
+ $baseFull=Format-ClaudeContinuityRoot $trustPath;Assert-ClaudeContinuitySafeAncestors $baseFull 'Continuity TrustRoot';Assert-ClaudeContinuitySafeAncestors $codeNorm 'Continuity CodeRoot'
  $settings=Read-SwitcherJson (Join-Path $trustPath 'guard-settings.json');$path=Join-Path $trustPath 'guard-continuity-policy.json'
  if($settings.ContinuityModuleHash -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath (Join-Path $codeNorm 'GuardContinuity.ps1')).Hash -cne $settings.ContinuityModuleHash -or $settings.ContinuityPolicyHash -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath $path).Hash -cne $settings.ContinuityPolicyHash){throw 'Continuity module or policy seal differs'}
  $p=Read-ClaudeContinuityJson $path
@@ -116,7 +121,7 @@ function Read-ClaudeGuardMaintenance {
         [Parameter(ParameterSetName='StateRoot',Mandatory=$true)][string]$StateRoot
     )
  $root = if ($PSCmdlet.ParameterSetName -eq 'StateRoot') { $StateRoot } else { $Base }
- $rootNorm=[IO.Path]::GetFullPath($root);if($rootNorm -cnotmatch '^[A-Za-z]:\\$'){$rootNorm=$rootNorm.TrimEnd('\')}
+ $rootNorm=Format-ClaudeContinuityRoot $root
  Assert-ClaudeContinuitySafeAncestors $rootNorm 'Continuity StateRoot'
  $path=Join-Path $root 'guard-maintenance.json';if(-not(Test-Path -LiteralPath $path)){return [pscustomobject]@{Status='none';BeforeEnabled=$null}}
  $m=Read-ClaudeContinuityJson $path
@@ -357,7 +362,7 @@ function Invoke-ClaudeGuardMaintenance {
      $archDest=Join-Path $archive ($record.Id+'.json')
      Write-SwitcherJson $archDest $record
     }
-    $record=[pscustomobject]@{Schema=1;Base=[IO.Path]::GetFullPath($statePath).TrimEnd('\');Id=[guid]::NewGuid().ToString('N');Status='pause-requested';BeforeEnabled=[bool]$task.Settings.Enabled;TaskShape=$policy.TaskShape;TaskXml=$xml;TaskXmlHash=(Get-ClaudeContinuityHash ([Text.Encoding]::Unicode.GetBytes($xml)));StartedUtc=[datetime]::UtcNow.ToString('o')}
+    $record=[pscustomobject]@{Schema=1;Base=(Format-ClaudeContinuityRoot $statePath);Id=[guid]::NewGuid().ToString('N');Status='pause-requested';BeforeEnabled=[bool]$task.Settings.Enabled;TaskShape=$policy.TaskShape;TaskXml=$xml;TaskXmlHash=(Get-ClaudeContinuityHash ([Text.Encoding]::Unicode.GetBytes($xml)));StartedUtc=[datetime]::UtcNow.ToString('o')}
     Write-SwitcherJson $path $record
    }
    if($record.TaskShape -cne $policy.TaskShape){throw 'Maintenance belongs to a different task definition'}

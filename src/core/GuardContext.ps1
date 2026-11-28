@@ -302,19 +302,9 @@ function Assert-CGDistinctRoots {
         }
     }
     # strict：必须保证状态目录不会成为可执行模块来源；如果 StateRoot 里存在可执行模块，拒绝加载。
-    # 模块清单从 config/seal-manifest.json 读；缺失时退回内置集。
+    # 运行期只信受 GuardContextModuleHash 封印的内置列表，绝不读取未封印的外部文件；
+    # 离线检查 Test-Source.ps1 负责校验该列表与 config/seal-manifest.json 保持一致。
     $stateModules = @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','GuardBoundary.ps1','GuardAdmission.ps1','GuardRouteRecovery.ps1','GuardEnrollment.ps1','GuardContinuity.ps1','Update-GuardProtection.ps1','ClashProxy.ps1','ClashService.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1','claude-bodyguard.ps1','Set-GuardMaintenance.ps1','Watch-ClaudeGuard.ps1','WebRTCProbe.ps1','Verify-ClaudeClashRoute.ps1','claude-switch.ps1','Start-ClaudeProtected.ps1','Start-ClaudeFirefox.ps1','DashboardModel.ps1','DashboardPaths.ps1','DashboardNodes.ps1','DashboardPanelModel.ps1','DashboardPanelProbe.ps1','DashboardAction.ps1','DashboardRtcProbe.ps1','DashboardProbe.ps1','DashboardWorker.ps1','SwitcherUI.ps1','ClaudeGuardWatchdogHost.exe')
-    # $PSScriptRoot 在 -Command / Invoke-Expression / 模块作用域下是空串而不是 $null；
-    # Split-Path 的 -Path 是 Mandatory，空串会在绑定阶段就抛，守卫必须放在调用之前。
-    $scriptParent = if ([string]::IsNullOrWhiteSpace($PSScriptRoot)) { '' } else { Split-Path $PSScriptRoot -Parent }
-    $manifestPath = if (-not [string]::IsNullOrWhiteSpace($scriptParent)) { Join-Path $scriptParent '..\config\seal-manifest.json' } else { '' }
-    if ($manifestPath -and (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
-        try {
-            $m = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            $fromManifest = @($m.LegacyStateModules.Names)
-            if ($fromManifest.Count -gt 0) { $stateModules = $fromManifest }
-        } catch { }
-    }
     foreach ($name in $stateModules) {
         if (Test-Path -LiteralPath (Join-Path $State $name) -PathType Leaf) {
             throw ('strict StateRoot contains an executable module: ' + $name)

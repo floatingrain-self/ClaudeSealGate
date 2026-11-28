@@ -55,14 +55,13 @@ Check 'R4-01: ClashProxy rejects case-variant listener keys and keeps case-disti
     Assert (-not $rBadRules.RuleProcessPinValid) 'R4-01: accepted capitalized Rules: header'
 }
 
-# --- R4-02: $PSScriptRoot 为空时模块清单回退不能抛 ---
-# Split-Path 的 -Path 是 Mandatory，空串在参数绑定阶段就抛，所以守卫必须在调用之前。
-# 否则从 -Command / Invoke-Expression / 模块作用域 dot-source 时，四根校验会崩。
-Check 'R4-02: Assert-CGDistinctRoots survives an empty PSScriptRoot' {
+# --- R4-02: GuardContext 不依赖 $PSScriptRoot 读外部清单，从空作用域加载也不能抛 ---
+# 运行期不得动态读取未封印的外部 seal-manifest.json，也不得对可能为空的 $PSScriptRoot 调用 Split-Path。
+# 否则从 -Command / Invoke-Expression / 模块作用域 dot-source 时既可能崩溃，又可能被外部文件绕过隔离检查。
+Check 'R4-02: Assert-CGDistinctRoots survives an empty PSScriptRoot and ignores external seal-manifest' {
     $ctxPath=Join-Path $Source 'GuardContext.ps1'
     $text=[IO.File]::ReadAllText($ctxPath,[Text.Encoding]::UTF8)
-    # 守卫必须在 Split-Path 之前，不能写成先调用再判空。
-    Assert ($text -match '(?s)if\s*\(\s*\[string\]::IsNullOrWhiteSpace\(\$PSScriptRoot\)\s*\)\s*\{\s*''''\s*\}\s*else\s*\{\s*Split-Path\s+\$PSScriptRoot') 'R4-02: empty-PSScriptRoot guard is not placed before Split-Path'
+    Assert ($text -notmatch 'Join-Path[^\r\n]*seal-manifest\.json' -and $text -notmatch 'Split-Path\s+\$PSScriptRoot') 'R4-02: GuardContext.ps1 still reads external seal-manifest.json or calls Split-Path $PSScriptRoot'
 
     # 行为验证：把模块文本装进 scriptblock 执行，此时 $PSScriptRoot 为空。
     # 这正是 -Command / 模块作用域 / AST 抽取函数的真实形态。

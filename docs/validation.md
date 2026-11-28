@@ -7,11 +7,11 @@
 .\scripts\Test.ps1
 ```
 
-所有完整回执在 `.artifacts/suites/<id>/summary.json`，失败输出保留。重复执行使用新 ID；命名批次不得覆盖。最近一次干净临时副本全量回归（64 位 Windows PowerShell 5.1，授权本地用户上下文，批次 `sealgate-final`）：**`395` 项断言、全部 `26/26` 测试组通过、`InputsStable = true`**。
+所有完整回执在 `.artifacts/suites/<id>/summary.json`，失败输出保留。重复执行使用新 ID；命名批次不得覆盖。最近一次干净临时副本全量回归（64 位 Windows PowerShell 5.1，授权本地用户上下文，批次 `boost-fixes-verify`）：**`402` 项断言、全部 `27/27` 测试组通过、`InputsStable = true`**。
 
 | 分组 | 实际验证内容 |
 |---|---|
-| Source (`Test-Source.ps1`) | 源码白名单/摘要、PS5 语法、Unicode BOM、JSON/XML、已知本机路径及凭据模式（`90` 公开文件 / `69` PS1 / `68` 带 BOM / `KnownPrivatePatterns = 0`） |
+| Source (`Test-Source.ps1`) | 源码白名单/摘要、PS5 语法、Unicode BOM、JSON/XML、GuardContext 与封印清单同步、已知本机路径及凭据模式（`91` 公开文件 / `70` PS1 / `70` 带 BOM / `KnownPrivatePatterns = 0`） |
 | Tooling / ReviewFixes | 实际编译、平级邻接、遗漏/篡改/重复/逃逸/链接拒绝、真实宿主绑定、排他创建、改名前后并发编辑、恢复槽被占用、环境注入及公开树边界 |
 | Continuity / Context / InstallBinding | 心跳/卡死复核、维护意图、持久限流、未知历史、四根嵌套/尾随反斜杠/硬链接与 `install-binding.json` 摘要校验 |
 | CardModel / RtcModel / StunProtocol / RtcAdmission | 卡片动作、ICE/UDP/TUN/TLS 分层判定、STUN cookie/nonce/XOR/长度/保留字节解析、准入战略与代次判定 |
@@ -19,7 +19,8 @@
 | CriticalFixes / ImportantBatch2A–2C / ImportantBatch3 / MinorFixes | 一轮 65 项修复的离线行为回归（流固定验封、跨会话实例锁、入口契约、升级/回滚、工具链 `Setup`/`Reseal`/`Install`/`Package-Atomic` 与边界加固） |
 | Round2Critical / Round2ImpA–ImpB / Round2Batch3 | 二轮 32 项审阅修复的行为回归（UI 作用域四根探针、账号切换原子回滚、全 listener 语法拒绝、`-Param:Value`/`@splat` 解析、`proxy_providers:`/`- proxies:` YAML、工具链原子/回滚及 8 处流锁定复用） |
 | Round3Critical / Round3Remaining | 三轮 26 项修复及 9 Minor/工具链收尾项的行为回归（路由恢复信封三字段、`current.txt` 存在后的账号切换、RTC 分离判定、`CanLaunch` 与 TUN 卡片动作、节点页签主题刷新保持选中、绑定并发读、`Null Reasons` 序列化、`Invoke-ClaudeGuardRuntime` 负例校验、`ExpectedCount` 与大小写判定） |
-| Round4Fixes | 第四轮回归复审的 9 项断言（YAML 监听器与根键大小写、空 `$PSScriptRoot` 下四根校验、legacy 小写 hex、绑定单句柄并发读与目录 `binding-invalid`、`DashboardPaths` 盘符根、`Test-SwitcherLaunch -Context`、`Setup` YAML 与 Step 8 回滚、`Install` 盘符根嵌套与 `bodyguard` `v2rayN`、`Reseal` 幂等预演与 `source-map.json` 2 空格格式） |
+| Round4Fixes | 第四轮回归复审的 9 项断言（YAML 监听器与根键大小写、忽略外部未封印清单且在空 `$PSScriptRoot` 下存活、legacy 小写 hex、绑定单句柄并发读与目录 `binding-invalid`、`DashboardPaths` 盘符根、`Test-SwitcherLaunch -Context`、`Setup` YAML 与 Step 8 回滚、`Install` 盘符根嵌套与 `bodyguard` `v2rayN`、`Reseal` 幂等预演与 `source-map.json` 2 空格格式） |
+| AuditFixes | 公开前终审及复核修复回归的 7 项断言（`Setup` Step 6b 加载 `ClaudeEntry.ps1`、`Script.js.example` 精确组过滤与 `Setup` 剥离注释后按 `rule`/`global` 模式校验 `find-process-mode: strict` 及进程置顶、`Setup` 严格 RDN 解析抵御发布者前缀冒充/引号注入/大小写变体、`ClashService` 运行期控制器 `secret:` 缓存命中/轮换/失败清空/空缺与防回显、`GuardContext` 忽略外部未封印 `seal-manifest.json`、驱动器根归一化与 `SwitcherUI`/`DashboardPanelProbe`/`QuietHost.cs` 反斜杠转义、行为级验证 `Update-GuardProtection` 快照根/`Save-DashboardTheme` 目录钉住与硬链接拒绝/`Start-ClaudeFirefox` 非空边界/`claude-switch` 国家与 `-StateRoot` 修复） |
 
 这些是离线或本机隔离验证。STUN 测试解析构造字节，不向公网发包；WPF 使用构造快照，按钮路由用测试替身接收，不执行修复、账号或网络动作。离屏测试不等于用户物理桌面视觉验收。
 

@@ -468,10 +468,238 @@ function Get-ClashGroupMembers([string]$YamlPath, [string]$GroupName) {
     return $members
 }
 
+# 剥离 JS 源码中的单行（//）与块级（/* ... */）注释，保留字符串、模板字面量与正则字面量。
+# 正确处理模板插值 ${ ... } 内的嵌套表达式/注释，以及 if/while/for/with 条件括号后的正则字面量，
+# 防止结构标记仅出现在注释中或借词法失步绕过校验。
+function Remove-SetupJsComments([string]$Text) {
+    if ([string]::IsNullOrEmpty($Text)) { return '' }
+    $sb = New-Object Text.StringBuilder $Text.Length
+    $len = $Text.Length
+    $i = 0
+    $state = 'normal'
+    $inRegexClass = $false
+    $prevToken = ''
+    $tplBraceStack = New-Object 'Collections.Generic.Stack[int]'
+    $parenCondStack = New-Object 'Collections.Generic.Stack[bool]'
+    $regexPrefixKeywords = @('return','case','throw','typeof','void','delete','in','instanceof','new','else','do','yield','await','of')
+    $regexCondKeywords = @('if','while','for','with')
+    $regexPrefixPunct = '([{,;:=!?&|^~+-*%<>'
+    while ($i -lt $len) {
+        $ch = $Text[$i]
+        switch ($state) {
+            'normal' {
+                if ($ch -eq '/' -and ($i + 1) -lt $len) {
+                    $nxt = $Text[$i + 1]
+                    if ($nxt -eq '/') {
+                        $state = 'line-comment'
+                        $i += 2
+                        continue
+                    }
+                    if ($nxt -eq '*') {
+                        $state = 'block-comment'
+                        [void]$sb.Append(' ')
+                        $i += 2
+                        continue
+                    }
+                    $canBeRegex = ([string]::IsNullOrEmpty($prevToken) -or
+                        ($prevToken -ceq 'cond)') -or
+                        ($prevToken.Length -eq 1 -and $regexPrefixPunct.IndexOf($prevToken[0]) -ge 0) -or
+                        ($prevToken -cin $regexPrefixKeywords))
+                    if ($canBeRegex) {
+                        $state = 'regex'
+                        $inRegexClass = $false
+                        [void]$sb.Append($ch)
+                        $i++
+                        continue
+                    }
+                }
+                if ($ch -eq '"') {
+                    $state = 'dq'
+                    [void]$sb.Append($ch)
+                    $prevToken = '"'
+                    $i++
+                    continue
+                }
+                if ($ch -eq "'") {
+                    $state = 'sq'
+                    [void]$sb.Append($ch)
+                    $prevToken = "'"
+                    $i++
+                    continue
+                }
+                if ($ch -eq '`') {
+                    $state = 'tpl'
+                    [void]$sb.Append($ch)
+                    $prevToken = '`'
+                    $i++
+                    continue
+                }
+                if ($ch -eq '{') {
+                    if ($tplBraceStack.Count -gt 0) { $tplBraceStack.Push($tplBraceStack.Pop() + 1) }
+                    [void]$sb.Append($ch)
+                    $prevToken = '{'
+                    $i++
+                    continue
+                }
+                if ($ch -eq '}') {
+                    [void]$sb.Append($ch)
+                    if ($tplBraceStack.Count -gt 0) {
+                        $depth = $tplBraceStack.Pop()
+                        if ($depth -eq 0) {
+                            $state = 'tpl'
+                            $prevToken = '`'
+                            $i++
+                            continue
+                        }
+                        $tplBraceStack.Push($depth - 1)
+                    }
+                    $prevToken = '}'
+                    $i++
+                    continue
+                }
+                if ($ch -eq '(') {
+                    $parenCondStack.Push($prevToken -cin $regexCondKeywords)
+                    [void]$sb.Append($ch)
+                    $prevToken = '('
+                    $i++
+                    continue
+                }
+                if ($ch -eq ')') {
+                    $isCond = if ($parenCondStack.Count -gt 0) { $parenCondStack.Pop() } else { $false }
+                    [void]$sb.Append($ch)
+                    $prevToken = if ($isCond) { 'cond)' } else { ')' }
+                    $i++
+                    continue
+                }
+                [void]$sb.Append($ch)
+                if ([char]::IsLetter($ch) -or $ch -eq '_' -or $ch -eq '$') {
+                    $wStart = $i
+                    $i++
+                    while ($i -lt $len -and ([char]::IsLetterOrDigit($Text[$i]) -or $Text[$i] -eq '_' -or $Text[$i] -eq '$')) {
+                        [void]$sb.Append($Text[$i])
+                        $i++
+                    }
+                    $prevToken = $Text.Substring($wStart, $i - $wStart)
+                    continue
+                }
+                if ([char]::IsDigit($ch)) {
+                    $i++
+                    while ($i -lt $len -and ([char]::IsLetterOrDigit($Text[$i]) -or $Text[$i] -eq '.')) {
+                        [void]$sb.Append($Text[$i])
+                        $i++
+                    }
+                    $prevToken = '0'
+                    continue
+                }
+                if (-not [char]::IsWhiteSpace($ch)) {
+                    if (($ch -eq '+' -or $ch -eq '-') -and ($i + 1) -lt $len -and $Text[$i + 1] -eq $ch) {
+                        [void]$sb.Append($Text[$i + 1])
+                        $prevToken = [string]$ch + [string]$ch
+                        $i += 2
+                        continue
+                    }
+                    $prevToken = [string]$ch
+                }
+                $i++
+            }
+            'line-comment' {
+                if ($ch -eq "`r" -or $ch -eq "`n") {
+                    [void]$sb.Append($ch)
+                    $state = 'normal'
+                }
+                $i++
+            }
+            'block-comment' {
+                if ($ch -eq '*' -and ($i + 1) -lt $len -and $Text[$i + 1] -eq '/') {
+                    $state = 'normal'
+                    $i += 2
+                } else {
+                    if ($ch -eq "`n") { [void]$sb.Append("`n") }
+                    $i++
+                }
+            }
+            'dq' {
+                [void]$sb.Append($ch)
+                if ($ch -eq '\' -and ($i + 1) -lt $len) {
+                    [void]$sb.Append($Text[$i + 1])
+                    $i += 2
+                    continue
+                }
+                if ($ch -eq '"') { $state = 'normal' }
+                $i++
+            }
+            'sq' {
+                [void]$sb.Append($ch)
+                if ($ch -eq '\' -and ($i + 1) -lt $len) {
+                    [void]$sb.Append($Text[$i + 1])
+                    $i += 2
+                    continue
+                }
+                if ($ch -eq "'") { $state = 'normal' }
+                $i++
+            }
+            'tpl' {
+                if ($ch -eq '\' -and ($i + 1) -lt $len) {
+                    [void]$sb.Append($ch)
+                    [void]$sb.Append($Text[$i + 1])
+                    $i += 2
+                    continue
+                }
+                if ($ch -eq '$' -and ($i + 1) -lt $len -and $Text[$i + 1] -eq '{') {
+                    [void]$sb.Append('${')
+                    $tplBraceStack.Push(0)
+                    $state = 'normal'
+                    $prevToken = '{'
+                    $i += 2
+                    continue
+                }
+                [void]$sb.Append($ch)
+                if ($ch -eq '`') { $state = 'normal'; $prevToken = '`' }
+                $i++
+            }
+            'regex' {
+                [void]$sb.Append($ch)
+                if ($ch -eq '\' -and ($i + 1) -lt $len) {
+                    [void]$sb.Append($Text[$i + 1])
+                    $i += 2
+                    continue
+                }
+                if ($ch -eq '[') { $inRegexClass = $true }
+                elseif ($ch -eq ']') { $inRegexClass = $false }
+                elseif (($ch -eq '/' -and -not $inRegexClass) -or $ch -eq "`r" -or $ch -eq "`n") {
+                    $state = 'normal'
+                    $prevToken = '/'
+                }
+                $i++
+            }
+        }
+    }
+    return $sb.ToString()
+}
+
+# 从 clash-verge.yaml 读运行模式（rule / global）；重复或未知值失效关闭回退为 rule。
+function Get-ClashMode([string]$YamlPath) {
+    if (-not (Test-Path -LiteralPath $YamlPath -PathType Leaf)) { return 'rule' }
+    $modes = New-Object Collections.Generic.List[string]
+    foreach ($l in @(Get-Content -LiteralPath $YamlPath -Encoding UTF8)) {
+        if ($l -cmatch '^mode:\s*(.+)$') {
+            $modes.Add((Unquote-SetupYamlScalar $Matches[1]))
+        }
+    }
+    if ($modes.Count -eq 1 -and $modes[0] -ceq 'global') { return 'global' }
+    return 'rule'
+}
+
 # 校验 Clash 受管脚本的结构。
 # ClashProxy.ps1 只比对哈希，不检查内容；结构错误要等 Clash 应用配置时才暴露。
-# 这里在装配阶段就确认脚本确实包含守卫依赖的组、监听器和端口。
-function Test-ClashManagedScript([string]$Path, [string]$GroupName, [string]$ListenerName, [int]$Port) {
+# 这里在装配阶段剥离注释后确认脚本确实包含守卫依赖的组、监听器、端口与模式要求。
+function Test-ClashManagedScript(
+    [string]$Path,
+    [string]$GroupName,
+    [string]$ListenerName,
+    [int]$Port,
+    [ValidateSet('rule','global')][string]$Mode = 'rule'
+) {
     $result = [ordered]@{
         Valid    = $false
         Code     = ''
@@ -487,18 +715,29 @@ function Test-ClashManagedScript([string]$Path, [string]$GroupName, [string]$Lis
         $result.Code = 'script-empty'
         return [pscustomobject]$result
     }
-    # 守卫依赖的结构标记：入口函数、组名、监听器名、端口、失败回退。
-    $required = [ordered]@{
-        'function main(config, profileName)' = '入口函数'
-        $GroupName                           = '代理组名'
-        $ListenerName                        = '监听器名'
-        [string]$Port                        = '监听端口'
-        'empty-fallback'                     = '空组回退'
-    }
+    $code = Remove-SetupJsComments $text
     $missing = @()
-    foreach ($marker in $required.Keys) {
-        if ($text.IndexOf($marker, [StringComparison]::Ordinal) -lt 0) {
-            $missing += ('{0}（{1}）' -f $marker, $required[$marker])
+    if ($code -cnotmatch '\bfunction\s+main\s*\(\s*config\s*,\s*profileName\s*\)') {
+        $missing += 'function main(config, profileName)（入口函数）'
+    }
+    if ($code.IndexOf($GroupName, [StringComparison]::Ordinal) -lt 0) {
+        $missing += ('{0}（代理组名）' -f $GroupName)
+    }
+    if ($code.IndexOf($ListenerName, [StringComparison]::Ordinal) -lt 0) {
+        $missing += ('{0}（监听器名）' -f $ListenerName)
+    }
+    if ($code -cnotmatch ('(?<![0-9])' + [regex]::Escape([string]$Port) + '(?![0-9])')) {
+        $missing += ('{0}（监听端口）' -f [string]$Port)
+    }
+    if ($code -cnotmatch '([''"`])empty-fallback\1\s*(?:\]\s*=|:)\s*([''"`])REJECT\2') {
+        $missing += 'empty-fallback: REJECT（空组回退）'
+    }
+    if ($Mode -ceq 'rule') {
+        if ($code -cnotmatch '([''"`])find-process-mode\1\s*(?:\]\s*=|:)\s*([''"`])strict\2') {
+            $missing += 'find-process-mode=strict（进程严格发现模式，rule 模式必需）'
+        }
+        if ($code.IndexOf('PROCESS-NAME,claude.exe,', [StringComparison]::Ordinal) -lt 0) {
+            $missing += 'PROCESS-NAME,claude.exe,（Claude 进程置顶规则，rule 模式必需）'
         }
     }
     if ($missing.Count -gt 0) {
@@ -517,15 +756,115 @@ function Test-ClashManagedScript([string]$Path, [string]$GroupName, [string]$Lis
 # 写死的值就会和实际生效的配置不符，代理检查会一直失败。
 function Get-ClashScriptConstant([string]$Path, [string]$Name, [switch]$AsInteger) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
-    $text = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+    $text = Remove-SetupJsComments (Get-Content -LiteralPath $Path -Raw -Encoding UTF8)
     if ($AsInteger) {
-        $m = [regex]::Match($text, ('const\s+' + [regex]::Escape($Name) + '\s*=\s*(\d+)'))
+        $m = [regex]::Match($text, ('\bconst\s+' + [regex]::Escape($Name) + '\s*=\s*(\d+)\b'))
         if ($m.Success) { return [int]$m.Groups[1].Value }
         return $null
     }
-    $m = [regex]::Match($text, ('const\s+' + [regex]::Escape($Name) + '\s*=\s*["'']([^"'']+)["'']'))
-    if ($m.Success) { return $m.Groups[1].Value }
+    $m = [regex]::Match($text, ('\bconst\s+' + [regex]::Escape($Name) + '\s*=\s*(["''])([^"'']+)\1'))
+    if ($m.Success) { return $m.Groups[2].Value }
     return $null
+}
+
+# 严格解析 Windows CryptoAPI X.500 Subject DN（CERT_X500_NAME_STR）：
+# 仅双引号可包裹含逗号的 RDN 值，引号内仅 "" 表示转义引号；拒绝未闭合引号、
+# 多值 RDN（+ / ;）、未加引号的等号/首尾空白、大小写异常的 cn 属性与重复 CN，防止前缀或引号注入冒充发布者。
+function Get-SetupSubjectCommonName {
+    param([AllowEmptyString()][string]$Subject = '')
+    if ([string]::IsNullOrWhiteSpace($Subject) -or $Subject -match '[\r\n\x00]') { return $null }
+    $segments = New-Object Collections.Generic.List[string]
+    $inQuotes = $false
+    $start = 0
+    for ($i = 0; $i -lt $Subject.Length; $i++) {
+        $ch = $Subject[$i]
+        if ($inQuotes) {
+            if ($ch -eq '"') {
+                if (($i + 1) -lt $Subject.Length -and $Subject[$i + 1] -eq '"') {
+                    $i++
+                } else {
+                    $inQuotes = $false
+                }
+            }
+            continue
+        }
+        if ($ch -eq '"') {
+            $inQuotes = $true
+            continue
+        }
+        if ($ch -eq '+' -or $ch -eq ';') { return $null }
+        if ($ch -eq ',') {
+            $segments.Add($Subject.Substring($start, $i - $start))
+            $start = $i + 1
+        }
+    }
+    if ($inQuotes) { return $null }
+    $segments.Add($Subject.Substring($start))
+
+    $cnValues = New-Object Collections.Generic.List[string]
+    for ($si = 0; $si -lt $segments.Count; $si++) {
+        $rawSeg = $segments[$si]
+        $seg = if ($si -gt 0) { $rawSeg.TrimStart(' ') } else { $rawSeg }
+        if ([string]::IsNullOrEmpty($seg)) { return $null }
+        if ($seg -cnotmatch '^([A-Za-z][A-Za-z0-9-]*|(?:OID\.)?\d+(?:\.\d+)+)=(.+)$') { return $null }
+        $attr = $Matches[1]
+        $rawVal = $Matches[2]
+        if ([string]::IsNullOrEmpty($rawVal)) { return $null }
+        $val = ''
+        if ($rawVal[0] -eq '"') {
+            $sb = New-Object Text.StringBuilder
+            $closed = $false
+            for ($j = 1; $j -lt $rawVal.Length; $j++) {
+                $c = $rawVal[$j]
+                if ($c -eq '"') {
+                    if (($j + 1) -lt $rawVal.Length -and $rawVal[$j + 1] -eq '"') {
+                        [void]$sb.Append('"')
+                        $j++
+                    } elseif ($j -eq ($rawVal.Length - 1)) {
+                        $closed = $true
+                    } else {
+                        return $null
+                    }
+                } else {
+                    [void]$sb.Append($c)
+                }
+            }
+            if (-not $closed) { return $null }
+            $val = $sb.ToString()
+        } else {
+            if ($rawVal.IndexOf('"') -ge 0 -or $rawVal.IndexOf('=') -ge 0) { return $null }
+            if ($rawVal -match '^\s|\s$') { return $null }
+            $val = $rawVal
+        }
+        if ($attr -ieq 'CN' -or $attr -ieq 'OID.2.5.4.3' -or $attr -ceq '2.5.4.3') {
+            if ($attr -cne 'CN') { return $null }
+            $cnValues.Add($val)
+        }
+    }
+    if ($cnValues.Count -ne 1) { return $null }
+    return $cnValues[0]
+}
+
+function Get-SetupVerifiedPublisher {
+    param(
+        [Parameter(Mandatory=$true)][string]$ExePath,
+        [Parameter(Mandatory=$true)][ValidateSet('Firefox','ClaudeCLI')][string]$Role,
+        [Parameter(Mandatory=$true)][string]$Label,
+        [string]$ExactFallback = ''
+    )
+    $sig = Get-AuthenticodeSignature -LiteralPath $ExePath -ErrorAction Stop
+    $subj = if ($sig -and $sig.SignerCertificate) { [string]$sig.SignerCertificate.Subject } else { '' }
+    $cn = Get-SetupSubjectCommonName -Subject $subj
+    $allowedCns = switch ($Role) {
+        'Firefox'   { @('Mozilla Corporation') }
+        'ClaudeCLI' { @('Anthropic, PBC', 'Anthropic PBC', 'Anthropic') }
+    }
+    $cnOk = ($null -ne $cn -and ($cn -cin $allowedCns)) -or (-not [string]::IsNullOrWhiteSpace($ExactFallback) -and $subj -ceq $ExactFallback)
+    if (-not $sig -or [string]$sig.Status -cne 'Valid' -or [string]::IsNullOrWhiteSpace($subj) -or -not $cnOk) {
+        $stText = if ($sig) { [string]$sig.Status } else { 'Missing' }
+        throw ("{0} 签名未通过校验（Status={1}, Subject={2}）" -f $Label, $stText, $subj)
+    }
+    return $subj
 }
 
 # 从 clash-verge.yaml 的 tun 段读设备名。
@@ -788,6 +1127,19 @@ if ((Test-Path -LiteralPath $policyPath) -and -not $Force) {
         Write-Info '已删除过期的 protection-admission.json（将重建）'
     }
     $cliRoots = if ($cli) { @($cli.Roots) } else { @() }
+    $fxPublisher = Get-SetupVerifiedPublisher -ExePath $firefox.Exe -Role 'Firefox' -Label 'Firefox'
+    $cliPublishers = @([string]$claude.Package.Publisher)
+    foreach ($cr in $cliRoots) {
+        $cliExe = Join-Path $cr 'claude.exe'
+        if (-not (Test-Path -LiteralPath $cliExe -PathType Leaf)) {
+            $foundCli = @(Get-ChildItem -LiteralPath $cr -Recurse -Filter 'claude.exe' -File -ErrorAction SilentlyContinue | Select-Object -First 1)
+            if ($foundCli.Count -gt 0) { $cliExe = $foundCli[0].FullName }
+        }
+        if (Test-Path -LiteralPath $cliExe -PathType Leaf) {
+            $cliPublishers += @(Get-SetupVerifiedPublisher -ExePath $cliExe -Role 'ClaudeCLI' -Label 'Claude CLI' -ExactFallback ([string]$claude.Package.Publisher))
+        }
+    }
+    $cliPublishers = @($cliPublishers | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
     $policy = [ordered]@{
         Schema               = 1
         MaxPrograms          = 128
@@ -799,8 +1151,8 @@ if ((Test-Path -LiteralPath $policyPath) -and -not $Force) {
         CliRoots             = $cliRoots
         Publishers           = [ordered]@{
             Desktop = @([string]$claude.Package.Publisher)
-            CLI     = @([string]$claude.Package.Publisher)
-            Firefox = @('CN=Mozilla Corporation, OU=Firefox Engineering Operations, O=Mozilla Corporation, L=San Francisco, S=California, C=US')
+            CLI     = $cliPublishers
+            Firefox = @($fxPublisher)
         }
         InstallationRoots    = @(
             [ordered]@{ Path = $firefox.Root; FinalPath = (Get-ClaudeAdmissionFinalPath $firefox.Root) }
@@ -931,7 +1283,9 @@ if ($derivedNode) {
 }
 
 
-$managedScript = Test-ClashManagedScript -Path $managedScriptPath -GroupName $scriptGroupName -ListenerName $scriptListenerName -Port $scriptListenerPort
+$clashMode = Get-ClashMode -YamlPath $clashCfg.Yaml
+$effectiveClashMode = if ($clashMode -ceq 'global' -and [bool]$clashSvc) { 'global' } else { 'rule' }
+$managedScript = Test-ClashManagedScript -Path $managedScriptPath -GroupName $scriptGroupName -ListenerName $scriptListenerName -Port $scriptListenerPort -Mode $effectiveClashMode
 if ($managedScript.Valid) {
     Write-Ok ('受管脚本结构完整: ' + $managedScript.Sha256.Substring(0,16) + '...')
 } elseif ($managedScript.Code -eq 'script-missing') {
@@ -1065,6 +1419,7 @@ Write-Head '6b. 创建边界防火墙规则'
 . (Join-Path $roots.CodeRoot 'GuardEnrollment.ps1')
 . (Join-Path $roots.CodeRoot 'GuardBoundary.ps1')
 . (Join-Path $roots.CodeRoot 'SwitcherHealth.ps1')
+. (Join-Path $roots.CodeRoot 'ClaudeEntry.ps1')
 
 $claudeManifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $firefoxManifest = Get-Content -LiteralPath $firefoxPath -Raw -Encoding UTF8 | ConvertFrom-Json

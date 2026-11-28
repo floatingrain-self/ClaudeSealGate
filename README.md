@@ -3,7 +3,7 @@
 面向 Windows 11 的本地安全守卫与受控代理边界工程，覆盖 **Claude Desktop**、**原生 Claude CLI** 与 **Firefox 专用网页入口** 的受保护启动、三层完整性封印、代理/TUN 出站边界核验、静默无窗看护与 Material 3 可视化面板。
 
 > **零私有数据声明**：本仓库仅提供可审计源码、构建/部署工具链与离线回归套件，**不包含**任何代理订阅、节点信息、凭据、本机准入清单或第三方运行二进制。所有本机配置与信任清单均须由部署者在本地自行生成与保管。  
-> 为保证与现役部署、封印契约及 395 项回归测试兼容，内部运行脚本、静默宿主文件名（`ClaudeGuardWatchdogHost.exe`）与计划任务默认名（`ClaudeBodyguard` / `ClaudeGuardWatchdog`）保留原标识。
+> 为保证与现役部署、封印契约及 402 项回归测试兼容，内部运行脚本、静默宿主文件名（`ClaudeGuardWatchdogHost.exe`）与计划任务默认名（`ClaudeBodyguard` / `ClaudeGuardWatchdog`）保留原标识。
 
 ---
 
@@ -50,7 +50,7 @@ src/ (分类源码 + C# 静默宿主源码)
 | `src/ui/` | Material 3 浅/深双主题 WPF 面板（`SwitcherUI.ps1` / `Dashboard.xaml`）、路径解析（`DashboardPaths.ps1`）、YAML 节点编辑与后台探针 |
 | `config/` | 构建白名单（`source-map.json`）、三层封印契约（`seal-manifest.json`）、回归来源说明与示例配置（`examples/`） |
 | `scripts/` | 源码合规扫描、构建、包校验、离线回归测试、隔离暂存、装配/安装与重封工具 |
-| `tests/` | 离线构建边界测试与行为回归套件（26 组 / 395 项断言） |
+| `tests/` | 离线构建边界测试与行为回归套件（27 组 / 402 项断言） |
 | `docs/` | 部署前置条件、架构边界、验证口径、来源说明与公开检查清单 |
 
 ---
@@ -85,7 +85,7 @@ $package = .\scripts\Build.ps1
 # 3. 校验产物全部 34 个文件摘要与宿主内嵌绑定
 .\scripts\Test-Package.ps1 -PackagePath $package.PackagePath
 
-# 4. 运行全部 26 组 / 395 项离线回归测试（仅使用 .artifacts\suites\ 隔离目录，无公网请求）
+# 4. 运行全部 27 组 / 402 项离线回归测试（仅使用 .artifacts\suites\ 隔离目录，无公网请求）
 .\scripts\Test.ps1
 ```
 
@@ -110,11 +110,12 @@ $stage = .\scripts\Stage.ps1 -PackagePath $package.PackagePath
 在执行 `Setup.ps1` 之前，必须先就位以下三项外部策略——否则后续准入生成或启动会直接 fail-closed 拒绝：
 
 #### 1.1 Clash Verge 受管脚本与服务模式
-1. 参考 [config/examples/Script.js.example](config/examples/Script.js.example) 编写自己的脚本，保存为 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Script.js`（若安装于 LocalAppData 则对应 `%LOCALAPPDATA%\...`）。
+1. 参考 [config/examples/Script.js.example](config/examples/Script.js.example) 编写自己的脚本，保存为 `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev\profiles\Script.js`（当前仅支持 `%APPDATA%` 下的标准 Clash Verge 配置目录）。
 2. 确保脚本满足以下硬性契约：
    - 定义 `function main(config, profileName)`；
    - 定义字符串常量 `groupName`、`listenerName` 与整数常量 `listenerPort`（例如 `17897`）；
    - 生成的代理组 `proxies` 数组仅包含**唯一 1 个**当前批准的 `vless` 节点，并包含 `"empty-fallback": "REJECT"`；
+   - 在 Clash 默认 `rule` 模式下，设置 `config["find-process-mode"] = "strict"`，并将 `PROCESS-NAME,claude.exe,<groupName>` 置顶于 `config.rules` 首条（或紧随单条 `AND,((NETWORK,udp),(DST-PORT,443)),REJECT` 之后）；
    - 创建监听 `127.0.0.1:<listenerPort>` 的专用 `http` listener，端口不得与其它 listener 冲突。
 3. 在 Clash Verge 中启用该脚本为全局扩展脚本并重新应用配置，开启 **服务模式（`clash-verge-service`）** 与 **严格 TUN 模式**，并确认该代理组当前选中的正是唯一的批准节点。
 
@@ -210,7 +211,7 @@ Start-ScheduledTask -TaskPath '\' -TaskName 'ClaudeBodyguard'
 Start-Sleep -Seconds 6
 Get-Content 'D:\cg\state\guard-heartbeat.json'
 
-# 2. 生成并验证自有路由证明（写入 StateRoot\clash-route-proof.json）
+# 2. 若已开启 Clash 服务模式（ClashServiceMode = true），生成并验证自有路由证明（写入 StateRoot\clash-route-proof.json）；非服务模式下可跳过此步
 $ps5 = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 & $ps5 -NoProfile -ExecutionPolicy Bypass -File 'D:\cg\code\Verify-ClaudeClashRoute.ps1' `
     -CodeRoot 'D:\cg\code' -TrustRoot 'D:\cg\trust' -StateRoot 'D:\cg\state' -UserDataRoot 'D:\cg\user'
@@ -349,7 +350,7 @@ $plan
 ### 4. 代码更新与手工回退
 
 - **代码升级**：暂停守卫或停用计划任务 → 仓库内 `Build.ps1 -CodeRoot 'D:\cg\code' -StateRoot 'D:\cg\state'` → `Install.ps1 -PackagePath $package.PackagePath -CodeRoot 'D:\cg\code' -TrustRoot 'D:\cg\trust' -StateRoot 'D:\cg\state' -UserDataRoot 'D:\cg\user' -ReleaseId '<tag>' -Execute` → `Reseal.ps1 -CodeRoot 'D:\cg\code' -TrustRoot 'D:\cg\trust' -Apply` → 启动 `\ClaudeBodyguard`。
-- **回退依据**：`Install.ps1 -Execute` 会将旧 `CodeRoot` 备份至 `StateRoot\backup-<PackageId>-*`，`Reseal.ps1 -Apply` 会将旧清单备份至 `TrustRoot\reseal-backup-<utc>`。
+- **回退依据**：`Install.ps1 -Execute` 会将旧 `CodeRoot` 备份至 `StateRoot\backup-<yyyyMMdd-HHmmssfff>-<8hex>`，`Reseal.ps1 -Apply` 会将旧清单备份至 `TrustRoot\reseal-backup-<utc>`。
 
 ### 5. 卸载与清理
 
@@ -366,7 +367,7 @@ $plan
 |---|---|---|
 | `The fixed Desktop proxy policy changed` | 未配置 `HKLM:\SOFTWARE\Policies\Claude\egressProxyUrl`，或与 `ProxyPort` 不一致，或残留 `egressProxyPacUrl` | 按“步骤 1.2”以管理员重建策略并移除 `egressProxyPacUrl` |
 | `Firefox 专用策略缺失或改变` | 缺少 `<Firefox>\distribution\policies.json`，或写入时间晚于 `Setup.ps1` 导致 `PolicyHash` 不一致 | 放置正确 `policies.json` 后重跑 `Setup.ps1 -Force -Execute` 或更新清单并 `Reseal.ps1 -Apply` |
-| `The guard heartbeat is not confirmed` | `\ClaudeBodyguard` 未启动、心跳超时，或与当前安装四根不匹配 | 启动 `\ClaudeBodyguard`，查看 `D:\cg\state\guard-heartbeat.json` 与 `claude-bodyguard.log` |
+| `The guard heartbeat is not confirmed` | `\ClaudeBodyguard` 未启动、心跳超时，或与当前安装四根不匹配 | 启动 `\ClaudeBodyguard`，查看 `D:\cg\state\guard-heartbeat.json` 与 `bodyguard.log` |
 | `managed-script-changed` / `listener-binding-unverified` | 修改了 Clash `Script.js` 但未重新生成或重封 `ClashManagedScriptSha256`，或 Clash Verge 未重启加载脚本 | 重新应用 Clash 脚本并更新 `guard-settings.json` 哈希后执行 `Reseal.ps1 -Apply` |
 | `Upgrade admission refused` / `Claude executable changed` | Claude Desktop / CLI 或 Firefox 已自动升级，旧准入摘要失效 | 运行“运维 3”的 `Update-GuardProtection.ps1` `Preview` → `Apply` 流程 |
 | `coordination-busy` | 另一个启动/切换/升级事务正在持有 `.claude-admission.lock` | 等待前序入口事务或升级退出后重试 |
@@ -393,7 +394,7 @@ ClaudeSealGate 遵循**最小声明与显式失效关闭（Fail-Closed）**原�
 |---|---|
 | [docs/prerequisites.md](docs/prerequisites.md) | 外部依赖、`profiles/Script.js` 契约、私有状态清单与权限要求 |
 | [docs/architecture.md](docs/architecture.md) | 平级展开布局、模块依赖边界、可移植性范围与性能口径 |
-| [docs/validation.md](docs/validation.md) | 26 组离线回归覆盖项、离屏 UI 验证与已知未测边界 |
+| [docs/validation.md](docs/validation.md) | 27 组离线回归覆盖项、离屏 UI 验证与已知未测边界 |
 | [docs/source-provenance.md](docs/source-provenance.md) | 源码映射、原始摘要保留策略与静默宿主构建说明 |
 | [docs/publication.md](docs/publication.md) | 对外开源前的合规与隐私审查清单 |
 | [CHANGELOG.md](CHANGELOG.md) | 详细版本演进与安全加固变更记录 |

@@ -223,7 +223,7 @@ if($em.Schema -ne 1 -or $em.Status -ne 'configured' -or ($em.Group -ne 'ClaudeNo
         $rtcFile=Join-Path $RunDirectory 'webrtc-result.json'
         $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
         $helper=Join-Path $PSScriptRoot 'WebRTCProbe.ps1'
-        $helperArguments="-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$helper`" -OutputFile `"$rtcFile`" -RunDirectory `"$RunDirectory`""
+        $helperArguments='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File '+(ConvertTo-DashboardCommandLineArg $helper)+' -OutputFile '+(ConvertTo-DashboardCommandLineArg $rtcFile)+' -RunDirectory '+(ConvertTo-DashboardCommandLineArg $RunDirectory)
         if($stun.Address){$helperArguments+=' -StunAddress '+$stun.Address}
         $child=Start-Process -FilePath $native -WindowStyle Hidden -ArgumentList $helperArguments -PassThru
         $deadline=(Get-Date).AddSeconds(50)

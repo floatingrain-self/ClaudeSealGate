@@ -75,8 +75,10 @@ if($m.Schema -ne 1 -or $m.Status -notin @('pass','configured') -or ($m.Group -ne
         if(-not ($entry.PSObject.Properties['RemoteAddress'] -and @($entry.RemoteAddress).Count -gt 0)){throw 'Firefox 规则清单缺少远程地址范围，请先刷新保护。'}
         if(Compare-Object @($ruleHits[0].Scope.RemoteAddress) @($entry.RemoteAddress)){throw 'Firefox 规则的保护范围已改变。'}
     }
-    if(@(Get-NetFirewallProfile -PolicyStore ActiveStore|Where-Object {$_.Enabled -ne $true -or [string]$_.AllowLocalFirewallRules -eq 'False'}).Count){throw 'Windows 防火墙未启用或本机规则未被允许。'}
-    if(@(Get-Service -Name MpsSvc,BFE|Where-Object Status -ne Running).Count){throw 'Windows 网络过滤服务尚未就绪。'}
+    $fwProfiles=@(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop)
+    if($fwProfiles.Count -ne 3 -or @($fwProfiles|Where-Object {$_.Enabled -ne $true -or [string]$_.AllowLocalFirewallRules -eq 'False'}).Count){throw 'Windows 防火墙未启用或本机规则未被允许。'}
+    $fwServices=@(Get-Service -Name MpsSvc,BFE -ErrorAction Stop)
+    if($fwServices.Count -ne 2 -or @($fwServices|Where-Object Status -ne Running).Count){throw 'Windows 网络过滤服务尚未就绪。'}
     if([int]$settings.ProxyPort -ne $m.ProxyPort){throw '代理端口已改变，请先更新Firefox策略。'}
     $guard=if($hasExplicitRoots){Get-GuardStatus -Context $guardCtx}else{Get-GuardStatus $base}
     if($guard.code -ne 'ok'){throw '守护尚未确认在线，请先在检测中心恢复守护。'}
