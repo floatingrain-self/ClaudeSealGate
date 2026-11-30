@@ -43,14 +43,12 @@ function Test-DashboardPlainPath {
     if ($Path -match '(^|[\\/])\.\.?([\\/]|$)') { throw ($Label + ' contains a relative segment') }
     if ($Path -match ':.*:') { throw ($Label + ' contains an alternate data stream') }
     $full = [IO.Path]::GetFullPath($Path)
-    if ($full -cmatch '^[A-Za-z]:\\$') {
-        if ($full -cne $Path) { throw ($Label + ' is not in canonical form') }
-        return $full
+    $canon = if ($full -cmatch '^[A-Za-z]:\\$') { $full } else { $full.TrimEnd('\') }
+    $inNorm = if ($Path -cmatch '^[A-Za-z]:\\+$') { $Path.Substring(0,3) } else { $Path.TrimEnd('\') }
+    if ($canon -cne $inNorm -and $full -cne $Path) {
+        throw ($Label + ' is not in canonical form')
     }
-    if ($full -cne $Path.TrimEnd('\')) {
-        if ($full -cne $Path) { throw ($Label + ' is not in canonical form') }
-    }
-    return $full.TrimEnd('\')
+    return $canon
 }
 
 function Test-DashboardContainedBy {
@@ -204,14 +202,16 @@ function New-DashboardGuardContext {
                 throw ('Missing context module seal: ' + $pair[0])
             }
             $modPath = Resolve-DashboardPath $Paths $pair[0]
-            $stream = [IO.File]::Open($modPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+            if (-not (Get-Command Open-ClaudeSealedModuleStream -CommandType Function -ErrorAction SilentlyContinue)) {
+                throw 'GuardModuleLoader must be verified and dot-sourced before checking context seals'
+            }
+            $stream = $null
             try {
-                $sha = [Security.Cryptography.SHA256]::Create()
-                try { $actual = ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '') }
-                finally { $sha.Dispose() }
-            } finally { $stream.Dispose() }
-            if ($actual -cne $expected) {
+                $stream = Open-ClaudeSealedModuleStream $modPath $expected -CaseSensitiveHash
+            } catch {
                 throw ('Context module seal differs: ' + $pair[0])
+            } finally {
+                if ($stream) { $stream.Dispose() }
             }
         }
     }

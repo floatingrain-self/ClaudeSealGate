@@ -24,15 +24,23 @@ $shSt=[IO.File]::Open($shPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.File
 try{
  $sha=[Security.Cryptography.SHA256]::Create();try{$shAct=([BitConverter]::ToString($sha.ComputeHash($shSt))).Replace('-','')}finally{$sha.Dispose()}
  if($shAct -cne $shExp){throw ('Module seal differs: '+$shPath)}
- . $shPath
+ $GuardMaintenanceQueryModuleHash=[string]$settings.GuardMaintenanceQueryModuleHash
+ . $shPath -MaintenanceTrustRoot $trustPath
 }finally{$shSt.Dispose()}
-foreach($entry in @(
+$moduleEntries=@(
  @{Name='GuardContext.ps1';Field='GuardContextModuleHash'},
  @{Name='GuardRuntime.ps1';Field='GuardRuntimeModuleHash'},
  @{Name='InstallBinding.ps1';Field='InstallBindingModuleHash'},
- @{Name='GuardAdmission.ps1';Field='AdmissionModuleHash'},
- @{Name='GuardEnrollment.ps1';Field='EnrollmentModuleHash'}
-)){
+ @{Name='GuardAdmission.ps1';Field='AdmissionModuleHash'}
+)
+if($Action -cne 'Status'){
+ $moduleEntries+=@(
+  @{Name='GuardEnrollment.ps1';Field='EnrollmentModuleHash'},
+  @{Name='GuardTrustPublisher.ps1';Field='GuardTrustPublisherModuleHash'},
+  @{Name='GuardTaskControl.ps1';Field='GuardTaskControlModuleHash'}
+ )
+}
+foreach($entry in $moduleEntries){
  $prop=$settings.PSObject.Properties[$entry.Field]
  $p=Join-Path $codePath $entry.Name
  $st=Open-ClaudeSealedModuleStream $p $(if($prop){[string]$prop.Value}else{''}) -CaseSensitiveHash
@@ -44,7 +52,7 @@ if($hasExplicitRoots){
 if($Action -ceq 'Status'){$generation=Get-ClaudeAdmissionGenerationStatus $trustPath $settings;$inventory=Get-ClaudeAdmissionInventoryStatus $trustPath $settings $false;[pscustomobject]@{Admission=$generation.Code;Healthy=$inventory.Healthy;Reason=$inventory.Reason;Generation=$generation.Generation;ApprovedCount=$generation.ExpectedCount;BypassFirstPacket='unverified'}|ConvertTo-Json;exit $(if($inventory.Healthy){0}else{1})}
 if($Action -ceq 'Preview'){
  if(-not $PlanPath){$directory=Join-Path $statePath 'upgrade-plans';$null=New-Item -ItemType Directory -Path $directory -Force;$PlanPath=Join-Path $directory ('plan-'+[guid]::NewGuid().ToString('N')+'.json')}
- $plan=New-ClaudeUpgradePlan $trustPath $settings -TrustRoot $trustPath
+ $plan=New-ClaudeTrustPlan $trustPath $settings
  if(Test-Path -LiteralPath $PlanPath){throw 'Preserve existing plan file; choose a new path'}
  $planBytes=ConvertTo-ClaudeUpgradeBytes $plan
  $fs=[IO.File]::Open($PlanPath,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
@@ -57,7 +65,7 @@ $mutex=$null;$held=$false;$maintenancePath=$null
 try{
  $mutex=Enter-ClaudeAdmissionLock -StateRoot $statePath;$held=$true
  $manifest=Read-SwitcherJson (Join-Path $trustPath 'protected-claude.json')
- foreach($n in @('ClaudeEntry.ps1','GuardBoundary.ps1')){$p=Join-Path $codePath $n;$mhProp=if($manifest.PSObject.Properties['ModuleHashes'] -and $manifest.ModuleHashes){$manifest.ModuleHashes.PSObject.Properties[$n]}else{$null};$st=Open-ClaudeSealedModuleStream $p $(if($mhProp){[string]$mhProp.Value}else{''}) -CaseSensitiveHash;try{. $p}finally{$st.Dispose()}}
+ foreach($n in @('GuardEntryQuery.ps1','GuardBoundaryQuery.ps1')){$p=Join-Path $codePath $n;$mhProp=if($manifest.PSObject.Properties['ModuleHashes'] -and $manifest.ModuleHashes){$manifest.ModuleHashes.PSObject.Properties[$n]}else{$null};$st=Open-ClaudeSealedModuleStream $p $(if($mhProp){[string]$mhProp.Value}else{''}) -CaseSensitiveHash;try{. $p}finally{$st.Dispose()}}
  $policy=Read-SwitcherJson (Join-Path $trustPath 'admission-policy.json')
  if((Get-FileHash -LiteralPath (Join-Path $trustPath 'admission-policy.json')).Hash -cne $settings.AdmissionPolicyHash){throw 'Scope policy differs'}
  $package=Get-ClaudeAdmissionPackage $policy;$gate=Read-SwitcherJson (Join-Path $trustPath 'protection-admission.json');$roots=Get-ClaudeUpgradeProtectedRoots $manifest $policy $package $gate
@@ -84,7 +92,7 @@ try{
  if($Action -ceq 'Apply'){
   if(-not $PlanPath){throw 'Exact reviewed plan path is required'}
   $plan=Read-ClaudeUpgradeReviewedPlan $PlanPath $ReviewedSha256
-  if(-not(Test-ClaudeUpgradePlanCurrent $trustPath $plan $settings -TrustRoot $trustPath)){throw 'Plan expired or inputs changed; generate and review a fresh proposal'}
+  if(-not(Test-ClaudeTrustPlanCurrent $trustPath $plan $settings)){throw 'Plan expired or inputs changed; generate and review a fresh proposal'}
   $state=Get-ClaudeAdmissionGenerationStatus $trustPath $settings;$next=New-ClaudeUpgradeManifests $state.Manifest $state.Firefox $plan.Snapshot $state.Policy $plan.Generation
   $roots+=@(Get-ClaudeUpgradeProtectedRoots $next.Claude $policy $package $plan.Snapshot)
   if($plan.Snapshot -and $plan.Snapshot.PSObject.Properties['Programs'] -and $plan.Snapshot.Programs){
@@ -105,8 +113,8 @@ try{
  Write-Host ('Recovery journal: '+$maintenancePath)
  Suspend-ClaudeUpgradeMaintenance $statePath $maintenancePath -StateRoot $statePath -CodeRoot $codePath -TrustRoot $trustPath
  Assert-NoProtectedProcessRunning
- if($Action -ceq 'Apply'){$expected=@{};foreach($name in @('protected-claude.json','protected-firefox.json','protection-admission.json')){$expected[$name]=$plan.ExpectedBefore.$name};$result=Invoke-ClaudeAdmissionTransaction $trustPath $next $plan.Snapshot.Programs $settings.AdmissionPolicyHash $expected $plan.Generation -TrustRoot $trustPath}
- else{if(Test-Path -LiteralPath $recovery.MetadataJournal){$result=Restore-ClaudeAdmissionTransaction $trustPath $recovery.MetadataJournal -TrustRoot $trustPath}else{$result=[pscustomobject]@{Status='metadata-unchanged-task-recovery';Generation=$id}}}
+ if($Action -ceq 'Apply'){$expected=@{};foreach($name in @('protected-claude.json','protected-firefox.json','protection-admission.json')){$expected[$name]=$plan.ExpectedBefore.$name};$result=Publish-ClaudeTrustGeneration $trustPath $next $plan.Snapshot.Programs $settings.AdmissionPolicyHash $expected $plan.Generation}
+ else{if(Test-Path -LiteralPath $recovery.MetadataJournal){$result=Restore-ClaudeTrustGeneration $trustPath $recovery.MetadataJournal}else{$result=[pscustomobject]@{Status='metadata-unchanged-task-recovery';Generation=$id}}}
  $result|Add-Member NoteProperty Maintenance $maintenancePath -Force
  $result|ConvertTo-Json -Depth 7
 }finally{

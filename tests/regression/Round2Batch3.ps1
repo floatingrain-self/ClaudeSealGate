@@ -8,9 +8,8 @@ $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 function Write-JsonNoBom([string]$Path,$Obj){[IO.File]::WriteAllText($Path,($Obj|ConvertTo-Json -Depth 10),(New-Object Text.UTF8Encoding($false)))}
@@ -29,7 +28,7 @@ function Run-PsChild([string[]]$ArgList){
 }
 
 # --- REV-IMP-18: Setup early checks/rollback, Reseal continuity hash, Package-Atomic roots, Install backup/rollback ---
-Check 'REV-IMP-18: Setup pre-validation/rollback, Reseal ContinuityPolicyHash, Package-Atomic roots, Install full CodeRoot backup' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-18: Setup pre-validation/rollback, Reseal ContinuityPolicyHash, Package-Atomic roots, Install full CodeRoot backup' {
     # 1) Setup.ps1: early -TaskName rejection before dir creation, subdir reparse rejection, and Step 4-8 rollback
     $depRoot=New-IsoDir 'imp18-deps'
     $fakePf=Join-Path $depRoot 'pf'; $fakeFx=Join-Path $fakePf 'Mozilla Firefox'; $fakeClash=Join-Path $fakePf 'Clash Verge'
@@ -44,7 +43,7 @@ Check 'REV-IMP-18: Setup pre-validation/rollback, Reseal ContinuityPolicyHash, P
     [IO.File]::WriteAllText((Join-Path $fakeCfg 'profiles.yaml'),"profiles:`r`n  selected:`r`n    - name: ClaudeFixed`r`n      now: NodeA`r`n",(New-Object Text.UTF8Encoding($false)))
     [IO.File]::WriteAllText((Join-Path $fakeProf 'Script.js'),"const groupName='ClaudeFixed';`r`nconst listenerName='ClaudeDedicated';`r`nconst listenerPort=17897;`r`nfunction main(config, profileName){ return config; } // empty-fallback`r`n",(New-Object Text.UTF8Encoding($false)))
 
-    $setupScript=Join-Path $projRoot 'scripts\Setup.ps1'
+    $setupScript=Join-Path $projRoot 'scripts\Setup.Legacy.ps1'
     $instBadTask=Join-Path $depRoot 'inst-badtask'
     $instSubJunc=Join-Path $depRoot 'inst-subjunc'; New-Item -ItemType Directory -Path $instSubJunc -Force|Out-Null
     $jTgt=New-IsoDir 'imp18-jtgt'
@@ -155,7 +154,7 @@ try{
 }
 
 # --- REV-MIN-01: Repository hygiene (BOM, CRLF, 2-space source-map.json) ---
-Check 'REV-MIN-01: ImportantBatch3 has UTF-8 BOM, zero mixed CRLF/LF ps1 files, and 2-space source-map.json' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-01: ImportantBatch3 has UTF-8 BOM, zero mixed CRLF/LF ps1 files, and 2-space source-map.json' {
     $ib3Bytes=[IO.File]::ReadAllBytes((Join-Path $projRoot 'tests\regression\ImportantBatch3.ps1'))
     Assert ($ib3Bytes.Length -ge 3 -and $ib3Bytes[0] -eq 0xEF -and $ib3Bytes[1] -eq 0xBB -and $ib3Bytes[2] -eq 0xBF) 'ImportantBatch3.ps1 missing UTF-8 BOM'
     foreach($sub in @('src','tests')){
@@ -173,7 +172,7 @@ Check 'REV-MIN-01: ImportantBatch3 has UTF-8 BOM, zero mixed CRLF/LF ps1 files, 
 }
 
 # --- REV-MIN-02: LegacyStateModules & GuardContext include all 33 executable runtime files ---
-Check 'REV-MIN-02: Assert-CGDistinctRoots strict blocks all 33 executable runtime files in StateRoot' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-02: Assert-CGDistinctRoots strict blocks all 33 executable runtime files in StateRoot' {
     . (Join-Path $Source 'GuardContext.ps1')
     $base02=New-IsoDir 'min02'
     $c02=Join-Path $base02 'c'; $t02=Join-Path $base02 't'; $s02=Join-Path $base02 's'; $u02=Join-Path $base02 'u'
@@ -189,7 +188,7 @@ Check 'REV-MIN-02: Assert-CGDistinctRoots strict blocks all 33 executable runtim
 }
 
 # --- REV-MIN-03: Reseal ancestor/hardlink rejection & Project Assert-CGSchemaValue null check ---
-Check 'REV-MIN-03: Reseal rejects ancestor junction and hardlinks; Assert-CGSchemaValue handles null cleanly' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-03: Reseal rejects ancestor junction and hardlinks; Assert-CGSchemaValue handles null cleanly' {
     $d03=New-IsoDir 'min03'
     $rC03=Join-Path $d03 'c'; $rTReal=Join-Path $d03 't-real'; $rTJunc=Join-Path $d03 't-junc'
     New-Item -ItemType Directory -Path $rC03,$rTReal -Force|Out-Null
@@ -230,11 +229,12 @@ Check 'REV-MIN-03: Reseal rejects ancestor junction and hardlinks; Assert-CGSche
 }
 
 # --- REV-MIN-04: Heartbeat binding verification, RouteRecovery StrictMode/BoundaryHash, bodyguard CodeRoot lock ---
-Check 'REV-MIN-04: Get-GuardStatus checks heartbeat binding, RouteRecovery handles partial Full, bodyguard checks CodeRoot' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-04: Get-GuardStatus checks heartbeat binding, RouteRecovery handles partial Full, bodyguard checks CodeRoot' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     . (Join-Path $Source 'SwitcherHealth.ps1')
+    . (Join-Path $Source 'GuardBoundaryQuery.ps1')
     . (Join-Path $Source 'GuardBoundary.ps1')
     . (Join-Path $Source 'GuardRouteRecovery.ps1')
 
@@ -288,7 +288,7 @@ Check 'REV-MIN-04: Get-GuardStatus checks heartbeat binding, RouteRecovery handl
 }
 
 # --- REV-MIN-05: GuardEnrollment TaskPath/ErrorAction + Update-GuardProtection CreateNew/Apply plan programs ---
-Check 'REV-MIN-05: GuardEnrollment passes -TaskPath \ and Update-GuardProtection enforces CreateNew and Apply process check' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-05: GuardEnrollment passes -TaskPath \ and Update-GuardProtection enforces CreateNew and Apply process check' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardContinuity.ps1')
     . (Join-Path $Source 'GuardAdmission.ps1')
@@ -317,9 +317,7 @@ Check 'REV-MIN-05: GuardEnrollment passes -TaskPath \ and Update-GuardProtection
 
     # Update-GuardProtection Preview refuses existing file via CreateNew & Apply evaluates $plan BEFORE Win32_Process loop
     $u05=New-IsoDir 'min05-upd'
-    foreach($n in @('Update-GuardProtection.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardAdmission.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $u05 -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $u05 -Force
     [IO.File]::WriteAllText((Join-Path $u05 'GuardEnrollment.ps1'),@'
 function Get-ClaudeAdmissionGenerationStatus($t,$s){ @{Healthy=$true;Manifest=[pscustomobject]@{PackageRoot='C:\stub';Programs=@()};Firefox=[pscustomobject]@{Rules=@()};Policy=[pscustomobject]@{};Gate=[pscustomobject]@{};Generation=('a'*32);ExpectedCount=0} }
 function New-ClaudeUpgradePlan($b,$Settings,[string]$TrustRoot=''){ [pscustomobject]@{Schema=1;ExpectedCount=0;Added=@();Changed=@();Removed=@()} }
@@ -347,7 +345,7 @@ function ConvertTo-ClaudeUpgradeBytes($v){ (New-Object Text.UTF8Encoding($false)
 }
 
 # --- REV-MIN-06: claude-switch STUN reserved byte/length, Test-WebRTC warn, Invoke-CheckDetail Clash label ---
-Check 'REV-MIN-06: claude-switch hardens STUN bounds, Test-WebRTC warn, and Clash Invoke-CheckDetail label' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-06: claude-switch hardens STUN bounds, Test-WebRTC warn, and Clash Invoke-CheckDetail label' {
     $swTok=$null; $swErr=$null
     $swAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'claude-switch.ps1'),[ref]$swTok,[ref]$swErr)
     foreach($fnName in @('Get-StunPublicIP','Test-WebRTC','Invoke-CheckDetail')){
@@ -408,7 +406,7 @@ public sealed class CGStunMin06Loopback : IDisposable {
 }
 
 # --- REV-MIN-07: GuardContinuity Unspecified $NowUtc at count=0, Read/Get ancestors, Policy codePath norm ---
-Check 'REV-MIN-07: GuardContinuity validates NowUtc at count=0, safe ancestors on read, and normalizes codePath' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-07: GuardContinuity validates NowUtc at count=0, safe ancestors on read, and normalizes codePath' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardContinuity.ps1')
 
@@ -436,11 +434,9 @@ Check 'REV-MIN-07: GuardContinuity validates NowUtc at count=0, safe ancestors o
 }
 
 # --- REV-MIN-08: Scripts reuse Open-ClaudeSealedModuleStream -CaseSensitiveHash after SwitcherHealth ---
-Check 'REV-MIN-08: Scripts reuse SwitcherHealth Open-ClaudeSealedModuleStream -CaseSensitiveHash' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-MIN-08: Scripts reuse SwitcherHealth Open-ClaudeSealedModuleStream -CaseSensitiveHash' {
     $d08=New-IsoDir 'min08'
-    foreach($n in @('Start-ClaudeProtected.ps1','Start-ClaudeFirefox.ps1','Verify-ClaudeClashRoute.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClashProxy.ps1','ClashService.ps1','ClaudeEntry.ps1','GuardBoundary.ps1','GuardContinuity.ps1','GuardAdmission.ps1','GuardEnrollment.ps1','Update-GuardProtection.ps1','claude-switch.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $d08 -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $d08 -Force
     # Tamper ClaudeEntry.ps1 while SwitcherHealth.ps1 is valid -> entry script must emit Open-ClaudeSealedModuleStream error ('Module source seal differs')
     [IO.File]::WriteAllText((Join-Path $d08 'ClaudeEntry.ps1'),'# tampered',(New-Object Text.UTF8Encoding($false)))
     Write-JsonNoBom (Join-Path $d08 'guard-settings.json') @{
@@ -448,6 +444,7 @@ Check 'REV-MIN-08: Scripts reuse SwitcherHealth Open-ClaudeSealedModuleStream -C
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $d08 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $d08 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $d08 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $d08 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Get-Sha (Join-Path $d08 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=('0'*64)
         BoundaryModuleHash=('0'*64)
@@ -470,6 +467,7 @@ Check 'REV-MIN-08: Scripts reuse SwitcherHealth Open-ClaudeSealedModuleStream -C
     Write-JsonNoBom (Join-Path $d08 'guard-settings.json') @{
         GuardContextModuleHash=('0'*64)
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $d08 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $d08 'GuardMaintenanceQuery.ps1'))
     }
     $rUpd=Run-PsChild @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $d08 'Update-GuardProtection.ps1'),'-Action','Status','-Base',$d08)
     Assert ($rUpd.ExitCode -ne 0 -and $rUpd.Stderr -match 'Module source seal differs') ('Update-GuardProtection did not delegate to Open-ClaudeSealedModuleStream: '+$rUpd.Stderr)
@@ -479,7 +477,4 @@ Check 'REV-MIN-08: Scripts reuse SwitcherHealth Open-ClaudeSealedModuleStream -C
     Assert ($rFp.ExitCode -ne 0 -and $rFp.Stderr -match 'Module source seal differs') ('FirefoxProxy did not delegate to Open-ClaudeSealedModuleStream: '+$rFp.Stderr)
 }
 
-$summary=[pscustomobject]@{Tag=$Tag;Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();ProductionActions=0;PublicRequests=0}
-$summary|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$summary|Select-Object Tag,Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $summary.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{ProductionActions=0;PublicRequests=0}) -Depth 8

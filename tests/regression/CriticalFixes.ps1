@@ -7,9 +7,8 @@ $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 $projRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $results=New-Object Collections.Generic.List[object]
-function Assert($Value,[string]$Text){if(-not $Value){throw $Text}}
-function Check([string]$Name,[scriptblock]$Body){try{& $Body;$results.Add(@{Name=$Name;Passed=$true})}catch{$results.Add(@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 
 function New-IsolatedCopy([string]$Name){
     $dir=Join-Path $OutputRoot ($Name+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
@@ -35,11 +34,9 @@ function Invoke-NativeChild([string[]]$ArgList){
 $work=New-IsolatedCopy 'crit'
 
 # --- CRIT-01: Assert-CGDistinctRoots legacy vs strict executable modules ---
-Check 'CRIT-01: legacy mode allows code modules in single root and strict rejects them in StateRoot' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-01: legacy mode allows code modules in single root and strict rejects them in StateRoot' {
     $legacyDir=New-IsolatedCopy 'c01-legacy'
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $legacyDir $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $legacyDir $n) -Force
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
@@ -58,7 +55,7 @@ Check 'CRIT-01: legacy mode allows code modules in single root and strict reject
 }
 
 # --- CRIT-02: Positional parameters for maintenance, admission, continuity observation, entry ---
-Check 'CRIT-02: positional arguments bind cleanly across health, entry, and continuity APIs' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-02: positional arguments bind cleanly across health, entry, and continuity APIs' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardContinuity.ps1')
@@ -81,7 +78,7 @@ Check 'CRIT-02: positional arguments bind cleanly across health, entry, and cont
 }
 
 # --- CRIT-03: No StrictMode 2.0 leakage & safe optional property reads under StrictMode 2.0 ---
-Check 'CRIT-03: bootstrap modules do not leak StrictMode and core evaluators survive explicit StrictMode 2.0' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-03: bootstrap modules do not leak StrictMode and core evaluators survive explicit StrictMode 2.0' {
     $probeOut=& $native -NoProfile -NonInteractive -Command ("`$ErrorActionPreference='Stop'; . '" + (Join-Path $Source 'GuardContext.ps1') + "'; . '" + (Join-Path $Source 'GuardRuntime.ps1') + "'; . '" + (Join-Path $Source 'InstallBinding.ps1') + "'; `$o=[pscustomobject]@{a=1}; if(`$null -eq `$o.Missing){'LEAKFREE'}")
     Assert (($probeOut -join '') -ceq 'LEAKFREE') 'Sourcing core bootstrap modules enabled StrictMode in caller'
 
@@ -92,6 +89,7 @@ Check 'CRIT-03: bootstrap modules do not leak StrictMode and core evaluators sur
         `$ErrorActionPreference='Stop'
         Set-StrictMode -Version 2.0
         . '" + (Join-Path $Source 'SwitcherHealth.ps1') + "'
+        . '" + (Join-Path $Source 'GuardBoundaryQuery.ps1') + "'
         . '" + (Join-Path $Source 'GuardBoundary.ps1') + "'
         . '" + (Join-Path $Source 'GuardRouteRecovery.ps1') + "'
         function Test-ProxyOutbound(`$O,`$T,`$E){return `$true}
@@ -112,7 +110,7 @@ Check 'CRIT-03: bootstrap modules do not leak StrictMode and core evaluators sur
 }
 
 # --- CRIT-04: Test-ClaudeClashRuntimeGroup leaf Vless node under StrictMode 2.0 ---
-Check 'CRIT-04: Test-ClaudeClashRuntimeGroup handles leaf Vless nodes lacking now/all under StrictMode' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-04: Test-ClaudeClashRuntimeGroup handles leaf Vless nodes lacking now/all under StrictMode' {
     $out=& $native -NoProfile -NonInteractive -Command ("
         `$ErrorActionPreference='Stop'
         Set-StrictMode -Version 2.0
@@ -128,8 +126,9 @@ Check 'CRIT-04: Test-ClaudeClashRuntimeGroup handles leaf Vless nodes lacking no
 }
 
 # --- CRIT-05: Get-ClaudeBoundaryInventoryStatus with separated CodeRoot and TrustRoot ---
-Check 'CRIT-05: Get-ClaudeBoundaryInventoryStatus respects separated TrustRoot and CodeRoot' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-05: Get-ClaudeBoundaryInventoryStatus respects separated TrustRoot and CodeRoot' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
+    . (Join-Path $Source 'GuardBoundaryQuery.ps1')
     . (Join-Path $Source 'GuardBoundary.ps1')
     $c05Code=New-IsolatedCopy 'c05-code'; $c05Trust=New-IsolatedCopy 'c05-trust'
     Copy-Item -LiteralPath (Join-Path $Source 'GuardAdmission.ps1') -Destination (Join-Path $c05Code 'GuardAdmission.ps1') -Force
@@ -144,13 +143,11 @@ Check 'CRIT-05: Get-ClaudeBoundaryInventoryStatus respects separated TrustRoot a
 }
 
 # --- CRIT-06: GuardRouteRecovery splits CodeRoot (.ps1) and TrustRoot (.json) ---
-Check 'CRIT-06: GuardRouteRecovery seals separate .ps1 in CodeRoot and .json in TrustRoot' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-06: GuardRouteRecovery seals separate .ps1 in CodeRoot and .json in TrustRoot' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardRouteRecovery.ps1')
     $c06Code=New-IsolatedCopy 'c06-code'; $c06Trust=New-IsolatedCopy 'c06-trust'; $c06Fake=New-IsolatedCopy 'c06-fake'
-    foreach($n in @('GuardRouteRecovery.ps1','ClashService.ps1','ClashProxy.ps1','GuardBoundary.ps1','SwitcherHealth.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c06Code $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c06Code $n) -Force
     Write-SwitcherJson (Join-Path $c06Trust 'protected-claude.json') ([pscustomobject]@{Schema=1})
     Write-SwitcherJson (Join-Path $c06Trust 'protected-firefox.json') ([pscustomobject]@{Schema=1})
     $s=[pscustomobject]@{
@@ -158,32 +155,32 @@ Check 'CRIT-06: GuardRouteRecovery seals separate .ps1 in CodeRoot and .json in 
         ClashServiceModuleHash=(Seal-CodeModuleHash (Join-Path $c06Code 'ClashService.ps1'))
         ClashModuleHash=(Seal-CodeModuleHash (Join-Path $c06Code 'ClashProxy.ps1'))
         BoundaryModuleHash=(Seal-CodeModuleHash (Join-Path $c06Code 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Seal-CodeModuleHash (Join-Path $c06Code 'GuardBoundaryQuery.ps1'))
+        GuardMaintenanceQueryModuleHash=(Seal-CodeModuleHash (Join-Path $c06Code 'GuardMaintenanceQuery.ps1'))
     }
     $seals=Get-ClaudeRouteRecoveryFileSeals $c06Fake $s -CodeRoot $c06Code -TrustRoot $c06Trust
-    Assert (@($seals).Count -eq 8) ('Expected 8 seals, got '+@($seals).Count)
+    Assert (@($seals).Count -eq 9) ('Expected 9 seals, got '+@($seals).Count)
     Assert (Test-ClaudeRouteRecoveryFileSeals $c06Fake $seals -CodeRoot $c06Code -TrustRoot $c06Trust) 'Valid separated seals rejected'
     Write-SwitcherJson (Join-Path $c06Trust 'protected-firefox.json') ([pscustomobject]@{Schema=2})
     Assert (-not (Test-ClaudeRouteRecoveryFileSeals $c06Fake $seals -CodeRoot $c06Code -TrustRoot $c06Trust)) 'Tampered TrustRoot JSON not detected'
 }
 
 # --- CRIT-07: ClashService full worker & launch probe support CodeRoot / TrustRoot ---
-Check 'CRIT-07: ClashService full worker input stamp and launch full status support separated roots' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-07: ClashService full worker input stamp and launch full status support separated roots' {
     . (Join-Path $Source 'ClashService.ps1')
     $c07Code=New-IsolatedCopy 'c07-code'; $c07Trust=New-IsolatedCopy 'c07-trust'; $c07Base=New-IsolatedCopy 'c07-emptybase'
-    foreach($n in @('SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c07Code $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c07Code $n) -Force
     Set-Content -LiteralPath (Join-Path $c07Trust 'guard-settings.json') -Value '{"Schema":1}' -Encoding UTF8
     $st=New-ClaudeServiceFullWorkerState $c07Base @{} $c07Code $c07Trust
     Initialize-ClaudeServiceFullWorker $st @{}
     $stamp=Get-ClaudeServiceFullWorkerInputStamp $st 'proxy-stamp'
-    Assert ($stamp -match 'guard-settings\.json:\d+:\d+\|SwitcherHealth\.ps1:') ('Unexpected worker input stamp: '+$stamp)
+    Assert ($stamp -match 'guard-settings\.json:\d+:\d+\|GuardMaintenanceQuery\.ps1:\d+:\d+\|SwitcherHealth\.ps1:') ('Unexpected worker input stamp: '+$stamp)
     $launchCmd=Get-Command Get-ClaudeServiceLaunchFullStatus
     Assert ($launchCmd.Parameters.ContainsKey('TrustRoot')) 'Get-ClaudeServiceLaunchFullStatus lacks -TrustRoot parameter'
 }
 
 # --- CRIT-08: OpenOrCreateForAppendVerified blocks hard links, path drift, and reparse points ---
-Check 'CRIT-08: File probe blocks reparse/directory/drift/hardlink targets without leaking writes' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-08: File probe blocks reparse/directory/drift/hardlink targets without leaking writes' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
@@ -223,15 +220,11 @@ Check 'CRIT-08: File probe blocks reparse/directory/drift/hardlink targets witho
 }
 
 # --- CRIT-09: Entry scripts verify seals pre-dot-source and reject partial 4-root args ---
-Check 'CRIT-09: entry scripts reject partial roots and check module seals before dot-sourcing' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-09: entry scripts reject partial roots and check module seals before dot-sourcing' {
     $c09Code=New-IsolatedCopy 'c09-code'; $c09Trust=New-IsolatedCopy 'c09-trust'
     $pwn=Join-Path $c09Code 'pwned.txt'
-    foreach($n in @('Start-ClaudeProtected.ps1','Start-ClaudeFirefox.ps1','Verify-ClaudeClashRoute.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c09Code $n) -Force
-    }
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c09Code $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c09Code $n) -Force
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c09Code $n) -Force
     Set-Content -LiteralPath (Join-Path $c09Code 'SwitcherHealth.ps1') -Value ("Set-Content -LiteralPath '" + $pwn + "' -Value 'RAN' -Encoding UTF8") -Encoding UTF8
     . (Join-Path $Source 'SwitcherHealth.ps1')
     Write-SwitcherJson (Join-Path $c09Trust 'guard-settings.json') ([pscustomobject]@{
@@ -255,18 +248,17 @@ Check 'CRIT-09: entry scripts reject partial roots and check module seals before
 }
 
 # --- CRIT-10: claude-switch target allowlist & 0-byte/invalid current.txt ---
-Check 'CRIT-10: claude-switch rejects invalid targets and survives 0-byte current.txt' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-10: claude-switch rejects invalid targets and survives 0-byte current.txt' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     $swCode=New-IsolatedCopy 'c10-code'; $swBase=New-IsolatedCopy 'c10-base'
     Copy-Item -LiteralPath (Join-Path $Source 'claude-switch.ps1') -Destination (Join-Path $swCode 'claude-switch.ps1') -Force
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $swBase $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $swBase $n) -Force
     Write-SwitcherJson (Join-Path $swBase 'guard-settings.json') ([pscustomobject]@{
         GuardContextModuleHash=(Seal-CodeModuleHash (Join-Path $swBase 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Seal-CodeModuleHash (Join-Path $swBase 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Seal-CodeModuleHash (Join-Path $swBase 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Seal-CodeModuleHash (Join-Path $swBase 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Seal-CodeModuleHash (Join-Path $swBase 'GuardMaintenanceQuery.ps1'))
     })
     $accA=Join-Path $swBase 'accounts\A'; $accB=Join-Path $swBase 'accounts\B'
     New-Item -ItemType Directory -Path $accA,$accB -Force|Out-Null
@@ -290,7 +282,7 @@ Check 'CRIT-10: claude-switch rejects invalid targets and survives 0-byte curren
 }
 
 # --- CRIT-11: Update-GuardProtection & GuardEnrollment handle pending Gate lacking Programs ---
-Check 'CRIT-11: pending admission gate lacking Programs does not crash rollback root enumeration' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-11: pending admission gate lacking Programs does not crash rollback root enumeration' {
     . (Join-Path $Source 'GuardAdmission.ps1')
     . (Join-Path $Source 'GuardEnrollment.ps1')
     $manifest=[pscustomobject]@{PackageRoot=(New-IsolatedCopy 'c11-pkg')}
@@ -302,8 +294,9 @@ Check 'CRIT-11: pending admission gate lacking Programs does not crash rollback 
 }
 
 # --- CRIT-12: GuardEnrollment & Update-GuardProtection separate StateRoot/TrustRoot/CodeRoot ---
-Check 'CRIT-12: GuardEnrollment maintenance separates TrustRoot metadata journal and CodeRoot process check' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-12: GuardEnrollment maintenance separates TrustRoot metadata journal and CodeRoot process check' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
+    . (Join-Path $Source 'GuardTaskControl.ps1')
     . (Join-Path $Source 'GuardEnrollment.ps1')
     $c12S=New-IsolatedCopy 'c12-state'; $c12T=New-IsolatedCopy 'c12-trust'; $c12B=New-IsolatedCopy 'c12-base'
     $gen='b'*32
@@ -343,7 +336,7 @@ Check 'CRIT-12: GuardEnrollment maintenance separates TrustRoot metadata journal
 }
 
 # --- CRIT-13: QuietHost, Watch-ClaudeGuard, and Set-GuardMaintenance separated roots ---
-Check 'CRIT-13: continuity watchdog writes status to StateRoot and validates seals under separated roots' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-13: continuity watchdog writes status to StateRoot and validates seals under separated roots' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
@@ -374,9 +367,7 @@ exit 0
     Assert ($fwdArgs -match '(?i)-CodeRoot\|' -and $fwdArgs.Contains($qhCode) -and $fwdArgs -match '(?i)-StateRoot\|' -and $fwdArgs.Contains($qhState)) ('QuietHost did not forward separated roots: '+$fwdArgs)
 
     $c13C=New-IsolatedCopy 'c13-code'; $c13T=New-IsolatedCopy 'c13-trust'; $c13S=New-IsolatedCopy 'c13-state'; $c13U=New-IsolatedCopy 'c13-user'
-    foreach($n in @('Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c13C $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c13C $n) -Force
     $bind=New-CGInstallBinding -CodeRoot $c13C -TrustRoot $c13T -StateRoot $c13S -UserDataRoot $c13U -ReleaseId 'rel13' -PackageId ('d'*32)
     Write-CGInstallBinding -StateRoot $c13S -Binding $bind
     Write-SwitcherJson (Join-Path $c13T 'guard-settings.json') ([pscustomobject]@{
@@ -384,6 +375,7 @@ exit 0
         GuardRuntimeModuleHash=(Seal-CodeModuleHash (Join-Path $c13C 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Seal-CodeModuleHash (Join-Path $c13C 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Seal-CodeModuleHash (Join-Path $c13C 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Seal-CodeModuleHash (Join-Path $c13C 'GuardMaintenanceQuery.ps1'))
         ContinuityModuleHash=('0'*64)
     })
     $wRes=Invoke-NativeChild @('-NoProfile','-NonInteractive','-File',(Join-Path $c13C 'Watch-ClaudeGuard.ps1'),'-CodeRoot',$c13C,'-StateRoot',$c13S)
@@ -395,7 +387,7 @@ exit 0
 }
 
 # --- CRIT-14 & CRIT-15: UI helpers legacy vs separated roots ---
-Check 'CRIT-14 & CRIT-15: DashboardPaths & UI scripts handle legacy empty rootArgs and separated Context' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-14 & CRIT-15: DashboardPaths & UI scripts handle legacy empty rootArgs and separated Context' {
     . (Join-Path $Source 'DashboardPaths.ps1')
     $lDir=New-IsolatedCopy 'c14-leg'
     $lPaths=New-DashboardPaths -InstallBase $lDir
@@ -405,7 +397,7 @@ Check 'CRIT-14 & CRIT-15: DashboardPaths & UI scripts handle legacy empty rootAr
     $sBase=New-IsolatedCopy 'c14-sep'
     $sc=Join-Path $sBase 'c'; $st=Join-Path $sBase 't'; $ss=Join-Path $sBase 's'; $su=Join-Path $sBase 'u'
     foreach($d in @($sc,$st,$ss,$su)){New-Item -ItemType Directory -Path $d -Force|Out-Null}
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1')){Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $sc $n) -Force}
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $sc -Force
     . (Join-Path $sc 'GuardContext.ps1'); . (Join-Path $sc 'GuardRuntime.ps1'); . (Join-Path $sc 'InstallBinding.ps1')
     $b=New-CGInstallBinding -CodeRoot $sc -TrustRoot $st -StateRoot $ss -UserDataRoot $su -ReleaseId 'rel15' -PackageId ('d'*32)
     Write-CGInstallBinding -StateRoot $ss -Binding $b
@@ -417,12 +409,10 @@ Check 'CRIT-14 & CRIT-15: DashboardPaths & UI scripts handle legacy empty rootAr
     Assert ((Resolve-DashboardPath $sPaths 'dashboard-history.json') -ceq (Join-Path $ss 'dashboard-history.json')) 'DashboardPaths failed to route dashboard-history.json to StateRoot'
 
     # Behaviorally verify New-DashboardRtcContext loads from CodeRoot/TrustRoot and Read-DashboardRtcAdmission calls Get-GuardStatus -Context
-    foreach($n in @('DashboardPanelModel.ps1','DashboardPaths.ps1','SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1','GuardBoundary.ps1','DashboardRtcProbe.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $sc $n) -Force
-    }
     [IO.File]::WriteAllText((Join-Path $st 'guard-settings.json'),([pscustomobject]@{
         Schema=1; Mode='Clash'; ClashServiceMode=$true; ProxyPort=17897
         SwitcherHealthModuleHash=(Seal-CodeModuleHash (Join-Path $sc 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Seal-CodeModuleHash (Join-Path $sc 'GuardMaintenanceQuery.ps1'))
         ClashModuleHash=(Seal-CodeModuleHash (Join-Path $sc 'ClashProxy.ps1'))
         ClashServiceModuleHash=(Seal-CodeModuleHash (Join-Path $sc 'ClashService.ps1'))
         BoundaryModuleHash=(Seal-CodeModuleHash (Join-Path $sc 'GuardBoundary.ps1'))
@@ -444,8 +434,8 @@ Check 'CRIT-14 & CRIT-15: DashboardPaths & UI scripts handle legacy empty rootAr
 }
 
 # --- CRIT-16 & CRIT-17: Setup order and manifest fields + Entry fallbacks ---
-Check 'CRIT-16 & CRIT-17: Setup validates Script.js before trust writes and writes complete manifests' {
-    $setupPath=Join-Path $projRoot 'scripts\Setup.ps1'
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-16 & CRIT-17: Setup validates Script.js before trust writes and writes complete manifests' {
+    $setupPath=Join-Path $projRoot 'scripts\Setup.Legacy.ps1'
     $sTokens=$null; $sErr=$null
     $sAst=[Management.Automation.Language.Parser]::ParseFile($setupPath,[ref]$sTokens,[ref]$sErr)
     Assert (@($sErr).Count -eq 0) 'Setup.ps1 parse errors'
@@ -461,9 +451,7 @@ Check 'CRIT-16 & CRIT-17: Setup validates Script.js before trust writes and writ
 
     # Behaviorally verify Start-ClaudeProtected falls back to claude.exe when CliEntryPath is absent
     $p17=New-IsolatedCopy 'c17-prot'
-    foreach($n in @('Start-ClaudeProtected.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $p17 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $p17 $n) -Force
     $cap17=Join-Path $p17 'cli-fallback.txt'
     [IO.File]::WriteAllText((Join-Path $p17 'ClaudeEntry.ps1'),@"
 function Test-ClaudeEntryLaunch{ param([string]`$Base,[string]`$Role) [pscustomobject]@{Allowed=`$true;Reason='';Role='CLI';Manifest=[pscustomobject]@{ProxyUrl='http://127.0.0.1:17897';Programs=@([pscustomobject]@{Role='CLI';Path='C:\stub\fallback\claude.exe'})}} }
@@ -475,6 +463,7 @@ function New-ClaudeCliProcessInfo([string]`$Exe,[string[]]`$A,`$E){ [IO.File]::W
         GuardRuntimeModuleHash=(Seal-CodeModuleHash (Join-Path $p17 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Seal-CodeModuleHash (Join-Path $p17 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Seal-CodeModuleHash (Join-Path $p17 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Seal-CodeModuleHash (Join-Path $p17 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Seal-CodeModuleHash (Join-Path $p17 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=(Seal-CodeModuleHash (Join-Path $p17 'ClaudeEntry.ps1'))
     }|ConvertTo-Json -Depth 6),(New-Object Text.UTF8Encoding($false)))
@@ -486,9 +475,7 @@ function New-ClaudeCliProcessInfo([string]`$Exe,[string[]]`$A,`$E){ [IO.File]::W
     $fxDist17=Join-Path $fxRoot17 'distribution'; New-Item -ItemType Directory -Path $fxDist17 -Force|Out-Null
     [IO.File]::WriteAllText((Join-Path $fxDist17 'policies.json'),'{}',(New-Object Text.UTF8Encoding($false)))
     $fxBin17=Join-Path $fxRoot17 'firefox.exe'; [IO.File]::WriteAllBytes($fxBin17,[byte[]](0x4D,0x5A))
-    foreach($n in @('Start-ClaudeFirefox.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','ClaudeEntry.ps1','GuardBoundary.ps1','FirefoxProxy.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $f17 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $f17 $n) -Force
     [IO.File]::WriteAllText((Join-Path $f17 'SwitcherHealth.ps1'),@'
 function Open-ClaudeSealedModuleStream([string]$LiteralPath,[string]$ExpectedHash,[switch]$CaseSensitiveHash){
     $st=[IO.File]::Open($LiteralPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
@@ -508,6 +495,7 @@ function Invoke-ClaudeAdmissionCheck($Base,[string]$Op){ @{Healthy=$true;Reason=
         SwitcherHealthModuleHash=(Seal-CodeModuleHash (Join-Path $f17 'SwitcherHealth.ps1'))
         ClaudeEntryModuleHash=(Seal-CodeModuleHash (Join-Path $f17 'ClaudeEntry.ps1'))
         BoundaryModuleHash=(Seal-CodeModuleHash (Join-Path $f17 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Seal-CodeModuleHash (Join-Path $f17 'GuardBoundaryQuery.ps1'))
         AdmissionPolicyHash=(Seal-CodeModuleHash $pol17)
         FirefoxProxyModuleHash=(Seal-CodeModuleHash (Join-Path $f17 'FirefoxProxy.ps1'))
     }|ConvertTo-Json -Depth 6),(New-Object Text.UTF8Encoding($false)))
@@ -516,12 +504,12 @@ function Invoke-ClaudeAdmissionCheck($Base,[string]$Op){ @{Healthy=$true;Reason=
 }
 
 # --- CRIT-18 & CRIT-19: seal-manifest completeness + Reseal.ps1 end-to-end separated test ---
-Check 'CRIT-18 & CRIT-19: seal-manifest & Reseal update RouteRepairHash, all 34 Sources, and Firefox ProxyModuleHash' {
+Invoke-CGRegressionCase -Rows $results -Name 'CRIT-18 & CRIT-19: seal-manifest & Reseal update RouteRepairHash, all 48 Sources, and Firefox ProxyModuleHash' {
     $sm=[IO.File]::ReadAllText((Join-Path $projRoot 'config\seal-manifest.json'),[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
     foreach($req in @('RouteRepairHash','GuardContextModuleHash','GuardRuntimeModuleHash','InstallBindingModuleHash','FirefoxProxyModuleHash','ClaudeEntryModuleHash')){
         Assert ($null -ne $sm.Layer1.Fields.PSObject.Properties[$req]) ('Layer1 missing '+$req)
     }
-    Assert (@($sm.Layer2.Sources).Count -eq 34) ('Expected 34 Layer2.Sources, got '+@($sm.Layer2.Sources).Count)
+    Assert (@($sm.Layer2.Sources).Count -eq 48) ('Expected 48 Layer2.Sources, got '+@($sm.Layer2.Sources).Count)
     foreach($mod in @('InstallBinding.ps1','GuardRouteRecovery.ps1','GuardEnrollment.ps1','GuardContinuity.ps1','Update-GuardProtection.ps1','claude-bodyguard.ps1')){
         Assert ($mod -in @($sm.LegacyStateModules.Names)) ('LegacyStateModules missing '+$mod)
     }
@@ -563,7 +551,7 @@ Check 'CRIT-18 & CRIT-19: seal-manifest & Reseal update RouteRepairHash, all 34 
     Assert ($sAfter.RouteRepairHash -ceq (Seal-CodeModuleHash (Join-Path $rCode 'Verify-ClaudeClashRoute.ps1'))) 'RouteRepairHash not updated'
     Assert ($sAfter.GuardContextModuleHash -ceq (Seal-CodeModuleHash (Join-Path $rCode 'GuardContext.ps1'))) 'GuardContextModuleHash not updated'
     $mAfter=Read-SwitcherJson (Join-Path $rTrust 'protected-claude.json')
-    Assert (@($mAfter.Sources).Count -eq 34) ('Sources not synced to 34 items, got '+@($mAfter.Sources).Count)
+    Assert (@($mAfter.Sources).Count -eq 48) ('Sources not synced to 48 items, got '+@($mAfter.Sources).Count)
     $fxAfter=Read-SwitcherJson (Join-Path $rTrust 'protected-firefox.json')
     Assert ($fxAfter.ProxyModuleHash -ceq (Seal-CodeModuleHash (Join-Path $rCode 'FirefoxProxy.ps1'))) 'protected-firefox ProxyModuleHash not updated'
     $gAfter=Read-SwitcherJson (Join-Path $rTrust 'protection-admission.json')
@@ -575,7 +563,4 @@ Check 'CRIT-18 & CRIT-19: seal-manifest & Reseal update RouteRepairHash, all 34 
     Assert ($r2Obj.Applied -eq $false -and $r2Obj.Reason -ceq 'already-current' -and $r2Obj.Changes -eq 0) ('Second Reseal not idempotent: '+$r2Obj.Reason)
 }
 
-$summary=[pscustomobject]@{Tag=$Tag;Passed=(@($results|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$results.ToArray()}
-$summary|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$summary|Select-Object Tag,Passed,@{n='Count';e={$results.Count}}|ConvertTo-Json -Compress
-if(-not $summary.Passed){$results|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $results.ToArray() -Depth 8

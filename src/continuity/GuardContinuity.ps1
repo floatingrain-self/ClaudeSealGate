@@ -1,133 +1,19 @@
-﻿# Independent liveness recovery. No top-level mutations or network repairs.
-function Get-ClaudeContinuityHash([byte[]]$Bytes){$sha=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($sha.ComputeHash($Bytes))).Replace('-','')}finally{$sha.Dispose()}}
-function Get-ClaudeContinuityTaskShape([string]$Xml){
- [xml]$doc=$Xml;$ns=New-Object Xml.XmlNamespaceManager($doc.NameTable);$ns.AddNamespace('t','http://schemas.microsoft.com/windows/2004/02/mit/task')
- foreach($n in @($doc.SelectNodes('/t:Task/t:Settings/t:Enabled',$ns))){[void]$n.ParentNode.RemoveChild($n)}
- Get-ClaudeContinuityHash ((New-Object Text.UTF8Encoding($false)).GetBytes($doc.DocumentElement.OuterXml))
+﻿# Continuity decisions and mutations. Read-only state contracts live in GuardStateQuery.ps1.
+# Production composes this module after SwitcherHealth. A direct legacy/offline
+# load may use the adjacent query only when no composed health facade is present.
+$maintenanceComposition=Get-Variable -Name ClaudeMaintenanceQueryComposition -Scope Script -ErrorAction SilentlyContinue
+$maintenanceCommand=Get-Item -LiteralPath Function:\Read-ClaudeGuardMaintenance -ErrorAction SilentlyContinue
+$maintenanceComposed=$false
+if($maintenanceComposition -and $maintenanceComposition.Value -and $maintenanceCommand){
+ $composition=$maintenanceComposition.Value
+ $maintenanceComposed=($composition.Kind -in @('SwitcherHealth','LegacyUnsealed') -and $composition.CodeRoot -ceq [IO.Path]::GetFullPath($PSScriptRoot) -and ($composition.Kind -cne 'SwitcherHealth' -or $composition.ModuleHash -cmatch '^[A-F0-9]{64}$') -and $composition.Function -eq $maintenanceCommand.ScriptBlock -and $maintenanceCommand.ScriptBlock.Ast.Extent.File -ceq (Join-Path $PSScriptRoot 'GuardMaintenanceQuery.ps1'))
 }
-function Format-ClaudeContinuityRoot([string]$Path){
- $full=[IO.Path]::GetFullPath($Path)
- if($full -cnotmatch '^[A-Za-z]:\\$'){$full=$full.TrimEnd('\')}
- $full
+if(-not $maintenanceComposed){
+ if(Get-Command Get-ClaudePinnedModuleBlock -CommandType Function -ErrorAction SilentlyContinue){throw 'Maintenance query must be composed by SwitcherHealth for this code root'}
+ . (Join-Path $PSScriptRoot 'GuardMaintenanceQuery.ps1')
 }
-function Assert-ClaudeContinuitySafeAncestors([string]$Path,[string]$Label){
- $cursor=Format-ClaudeContinuityRoot $Path;$guard=0
- while($cursor -and $guard -lt 64){
-  $guard++
-  if(Test-Path -LiteralPath $cursor){$item=Get-Item -LiteralPath $cursor -Force -ErrorAction Stop;if(($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){throw ($Label+' traverses a reparse point: '+$cursor)}}
-  $parent=[IO.Path]::GetDirectoryName($cursor);if(-not $parent -or $parent -ceq $cursor){break};$cursor=$parent
- }
-}
-function ConvertTo-ClaudeContinuityUtc($Value){
- if($Value -is [datetime]){
-  if($Value.Kind -eq [DateTimeKind]::Unspecified){throw 'Ambiguous timestamp without timezone'}
-  return $Value.ToUniversalTime()
- }
- if($Value -isnot [string] -or [string]::IsNullOrWhiteSpace([string]$Value)){throw 'Missing timestamp'}
- $dt=[datetime]::Parse([string]$Value,[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::RoundtripKind)
- if($dt.Kind -eq [DateTimeKind]::Unspecified){throw 'Ambiguous timestamp without timezone'}
- $dt.ToUniversalTime()
-}
-function Read-ClaudeContinuityJson([string]$Path){
- $item=Get-Item -LiteralPath $Path -ErrorAction Stop
- if($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -gt 131072){throw 'Continuity record is linked or outside size bounds'}
- Read-SwitcherJson $Path
-}
-function Read-ClaudeContinuityPolicy {
-    <#
-    读看护策略。两种形式：
-      -Base <path>     旧安装：模块、设置、策略全在 Base
-      -CodeRoot/-TrustRoot  新安装：模块在 CodeRoot，设置与策略在 TrustRoot
-    策略内 Base 字段比对的是 TrustRoot（策略与设置同源）。
-    #>
-    [CmdletBinding(DefaultParameterSetName='Base')]
-    param(
-        [Parameter(ParameterSetName='Base',Position=0)][string]$Base,
-        [Parameter(ParameterSetName='Roots',Mandatory=$true)][string]$CodeRoot,
-        [Parameter(ParameterSetName='Roots',Mandatory=$true)][string]$TrustRoot
-    )
- if ($PSCmdlet.ParameterSetName -eq 'Roots') { $codePath=$CodeRoot; $trustPath=$TrustRoot } else { $codePath=$Base; $trustPath=$Base }
- $codeNorm=Format-ClaudeContinuityRoot $codePath
- $baseFull=Format-ClaudeContinuityRoot $trustPath;Assert-ClaudeContinuitySafeAncestors $baseFull 'Continuity TrustRoot';Assert-ClaudeContinuitySafeAncestors $codeNorm 'Continuity CodeRoot'
- $settings=Read-SwitcherJson (Join-Path $trustPath 'guard-settings.json');$path=Join-Path $trustPath 'guard-continuity-policy.json'
- if($settings.ContinuityModuleHash -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath (Join-Path $codeNorm 'GuardContinuity.ps1')).Hash -cne $settings.ContinuityModuleHash -or $settings.ContinuityPolicyHash -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath $path).Hash -cne $settings.ContinuityPolicyHash){throw 'Continuity module or policy seal differs'}
- $p=Read-ClaudeContinuityJson $path
- if($p.Schema -ne 1 -or $p.Base -ine $baseFull -or $p.TaskName -notmatch '^(ClaudeBodyguard|ClaudeGuardFixture-[a-f0-9]{32})$' -or $p.TaskShape -cnotmatch '^[A-F0-9]{64}$' -or $p.PowerShellPath -ine (Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe') -or @($p.GuardArguments).Count -lt 8 -or $p.GuardArguments[6] -ine '-File' -or $p.GuardArguments[7] -ine (Join-Path $codeNorm 'claude-bodyguard.ps1')){throw 'Continuity policy identity differs'}
- foreach($pair in @(@('StaleSeconds',2,300),@('StartupGraceSeconds',2,600),@('ConfirmSeconds',1,10),@('StopSeconds',1,15),@('WindowSeconds',120,3600),@('MinAttemptSeconds',2,600),@('MaxAttempts',1,3))){$v=$p.($pair[0]);if(($v -isnot [int] -and $v -isnot [long]) -or $v -lt $pair[1] -or $v -gt $pair[2]){throw 'Continuity timing outside bounds'}}
- if(([int]$p.ConfirmSeconds+[int]$p.StopSeconds) -gt 18){throw 'Continuity timing exceeds host budget'}
- $p
-}
-function Assert-ClaudeContinuitySources {
-    <#
-    校验看护依赖的模块封印。两种形式：
-      -Base <path>     旧安装：清单与模块都在 Base
-      -CodeRoot/-TrustRoot  新安装：清单在 TrustRoot，模块在 CodeRoot
-    #>
-    [CmdletBinding(DefaultParameterSetName='Base')]
-    param(
-        [Parameter(ParameterSetName='Base',Position=0)][string]$Base,
-        [Parameter(ParameterSetName='Roots',Mandatory=$true)][string]$CodeRoot,
-        [Parameter(ParameterSetName='Roots',Mandatory=$true)][string]$TrustRoot
-    )
- if ($PSCmdlet.ParameterSetName -eq 'Roots') { $codePath=$CodeRoot; $trustPath=$TrustRoot } else { $codePath=$Base; $trustPath=$Base }
- $m=Read-SwitcherJson (Join-Path $trustPath 'protected-claude.json')
- foreach($name in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','claude-bodyguard.ps1')){
-  $rows=@($m.Sources|Where-Object Name -ceq $name);if($rows.Count -ne 1 -or $rows[0].Hash -cnotmatch '^[A-F0-9]{64}$' -or (Get-FileHash -LiteralPath (Join-Path $codePath $name)).Hash -cne $rows[0].Hash){throw ('Continuity dependency seal differs: '+$name)}
- }
-}
-function Split-ClaudeContinuityCommand([string]$Command){
- if(-not('ClaudeContinuityArguments' -as [type])){Add-Type -ErrorAction Stop -TypeDefinition @'
-using System;using System.ComponentModel;using System.Runtime.InteropServices;
-public static class ClaudeContinuityArguments {
- [DllImport("shell32.dll",CharSet=CharSet.Unicode,SetLastError=true)] static extern IntPtr CommandLineToArgvW(string command,out int count);
- [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr memory);
- public static string[] Split(string command){int count;IntPtr p=CommandLineToArgvW(command,out count);if(p==IntPtr.Zero)throw new Win32Exception(Marshal.GetLastWin32Error());try{var a=new string[count];for(int i=0;i<count;i++)a[i]=Marshal.PtrToStringUni(Marshal.ReadIntPtr(p,i*IntPtr.Size));return a;}finally{LocalFree(p);}}
-}
-'@}
- [ClaudeContinuityArguments]::Split($Command)
-}
-function Get-ClaudeContinuityProcesses($Policy,[int]$ExpectedEnginePid=0){
- $matches=@();$verified=$true
- $expected=@($Policy.PowerShellPath)+@($Policy.GuardArguments)
-  # 脚本路径取 GuardArguments[7]（-File 后的值），它指向 CodeRoot。
-  # 不能用 Join-Path $Policy.Base：新安装 Base=TrustRoot，与 CodeRoot 不同，会永远匹配不到守卫进程。
-  $scriptPath=[string]$Policy.GuardArguments[7]
- foreach($p in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop)){
-  if(-not $p.CommandLine -or -not $p.ExecutablePath){if($p.ProcessId -eq $ExpectedEnginePid){$verified=$false};continue}
-  $args=@(Split-ClaudeContinuityCommand $p.CommandLine)
-  if(@($args|Where-Object {$_ -ieq $scriptPath}).Count -eq 0){continue}
-  # 前缀匹配：policy 记录的前 8 项必须逐项相符；新安装允许尾部附加四根参数。
-  # 不能要求总数相等，否则 strict 安装（12 项）会被判为不匹配。
-  $same=($args.Count -ge $expected.Count -and $p.ExecutablePath -ieq $Policy.PowerShellPath)
-  if($same){for($i=0;$i -lt $expected.Count;$i++){if($args[$i] -ine $expected[$i]){$same=$false;break}}}
-  if($same){$matches+=@($p)}
- }
- [pscustomobject]@{Processes=$matches;Verified=$verified}
-}
-function Get-ClaudeContinuityProp($Obj,[string]$Name){
- if($null -eq $Obj){return $null}
- if($Obj -is [System.Collections.IDictionary]){if($Obj.Contains($Name)){return $Obj[$Name]};return $null}
- $p=$Obj.PSObject.Properties[$Name];if($p){return $p.Value};return $null
-}
-function Read-ClaudeGuardMaintenance {
-    <#
-    读维护记录。两种形式：
-      -Base <path>       旧安装：记录在 Base
-      -StateRoot <path>  新安装：记录在 StateRoot（记录内 Base 字段仍比对 StateRoot）
-    #>
-    [CmdletBinding(DefaultParameterSetName='Base')]
-    param(
-        [Parameter(ParameterSetName='Base',Position=0)][string]$Base,
-        [Parameter(ParameterSetName='StateRoot',Mandatory=$true)][string]$StateRoot
-    )
- $root = if ($PSCmdlet.ParameterSetName -eq 'StateRoot') { $StateRoot } else { $Base }
- $rootNorm=Format-ClaudeContinuityRoot $root
- Assert-ClaudeContinuitySafeAncestors $rootNorm 'Continuity StateRoot'
- $path=Join-Path $root 'guard-maintenance.json';if(-not(Test-Path -LiteralPath $path)){return [pscustomobject]@{Status='none';BeforeEnabled=$null}}
- $m=Read-ClaudeContinuityJson $path
- if($m.Schema -ne 1 -or $m.Base -ine $rootNorm -or $m.Id -cnotmatch '^[a-f0-9]{32}$' -or $m.Status -cnotin @('pause-requested','paused','resuming','closed') -or $m.BeforeEnabled -isnot [bool] -or $m.TaskShape -cnotmatch '^[A-F0-9]{64}$' -or $m.TaskXmlHash -cnotmatch '^[A-F0-9]{64}$' -or (Get-ClaudeContinuityHash ([Text.Encoding]::Unicode.GetBytes([string]$m.TaskXml))) -cne $m.TaskXmlHash -or (Get-ClaudeContinuityTaskShape $m.TaskXml) -cne $m.TaskShape){throw 'Maintenance record identity differs; explicit review required'}
- $m
-}
+. (Join-Path $PSScriptRoot 'GuardStateQuery.ps1')
+. (Join-Path $PSScriptRoot 'GuardTaskControl.ps1')
 function Get-ClaudeContinuityObservation {
     <#
     采集一次看护观察。两种形式：
@@ -167,6 +53,9 @@ function Resolve-ClaudeContinuityDecision($Observation,$Previous,[datetime]$NowU
  elseif($o.Maintenance -cne 'none'){$code='maintenance-active';$reason='Explicit maintenance remains active'}
  elseif($o.TaskMatches -ne $true -or $o.IdentityVerified -ne $true -or $count -gt 1){}
  elseif($count -eq 0 -and $o.TaskState -cne 'Ready'){$code='task-transition';$reason='Task has no identified process but is not Ready'}
+ # Task state, instances and processes are separate observations. A stopped task
+ # with a residual process is a transition, never live evidence or a recovery candidate.
+ elseif($count -eq 1 -and $o.TaskState -cne 'Running'){$code='task-transition';$reason='Identified process remains while the task is not Running'}
  elseif(@($o.TaskInstanceIds).Count -ne $count -or ($count -eq 1 -and $o.TaskInstanceProcessId -ne $o.Processes[0].ProcessId)){$code='identity-unverified';$reason='Task instance is not uniquely bound to the guard process'}
  else{
   $candidate=$true
@@ -257,7 +146,7 @@ function Invoke-ClaudeContinuityOnce {
    # IRunningTask.Stop targets this captured instance, never its replacement.
    # https://learn.microsoft.com/windows/win32/taskschd/runningtask-stop
    if(-not $final.TaskInstance -or $final.TaskInstanceIds[0] -ine $beforeStop.TaskInstanceIds[0]){throw 'Confirmed task instance handle changed'}
-   $final.TaskInstance.Stop()
+   Stop-ClaudeGuardTaskInstance $final.TaskInstance ([string]$final.TaskInstanceIds[0])
    $stopWatch=[Diagnostics.Stopwatch]::StartNew()
    do{
     $remaining=Get-ClaudeContinuityProcesses $policy $attempt.Pid
@@ -274,7 +163,7 @@ function Invoke-ClaudeContinuityOnce {
   Assert-ClaudeContinuitySources -CodeRoot $codePath -TrustRoot $trustPath
   $ready=Get-ClaudeContinuityObservation -StateRoot $statePath -Policy $policy
   if(-not $ready.TaskEnabled -or -not $ready.TaskMatches -or -not $ready.IdentityVerified -or $ready.Maintenance -cne 'none' -or @($ready.Processes).Count -ne 0 -or @($ready.TaskInstanceIds).Count -ne 0 -or $ready.TaskState -cne 'Ready'){return [pscustomobject]@{Code='restart-suppressed';Reason='Final task identity changed before start'}}
-  Start-ScheduledTask -TaskName $policy.TaskName -TaskPath '\' -ErrorAction Stop
+  Start-ClaudeGuardTask $policy.TaskName
   $attempt.Phase='start-requested';Write-SwitcherJson $recoveryFile $state
   [pscustomobject]@{Code='start-requested';Reason=$decision.Code;Attempt=$attempt.Id;PreviousPid=$attempt.Pid;DurationMs=[math]::Round($timer.Elapsed.TotalMilliseconds,1)}
  }finally{if($mutex){$mutex.ReleaseMutex();$mutex.Dispose()}}
@@ -341,8 +230,8 @@ function Invoke-ClaudeGuardMaintenance {
   $mutex=Enter-ClaudeAdmissionLock -StateRoot $statePath;$policy=Read-ClaudeContinuityPolicy -CodeRoot $codePath -TrustRoot $trustPath;Assert-ClaudeContinuitySources -CodeRoot $codePath -TrustRoot $trustPath;Assert-ClaudeContinuitySafeAncestors $statePath 'Continuity StateRoot'
   $record=Read-ClaudeGuardMaintenance -StateRoot $statePath;$path=Join-Path $statePath 'guard-maintenance.json'
   if($Action -ceq 'Status'){return [pscustomobject]@{Status=$record.Status;BeforeEnabled=(Get-ClaudeContinuityProp $record 'BeforeEnabled');Journal=$path}}
-  $task=Get-ScheduledTask -TaskName $policy.TaskName -TaskPath '\' -ErrorAction Stop
-  $xml=Export-ScheduledTask -TaskName $policy.TaskName -TaskPath '\' -ErrorAction Stop
+  $task=Get-ClaudeGuardTask $policy.TaskName
+  $xml=Export-ClaudeGuardTask $policy.TaskName
   if((Get-ClaudeContinuityTaskShape $xml) -cne $policy.TaskShape){throw 'Independent task definition changed; preserve it'}
   if($Action -ceq 'Pause'){
    if($record.Status -ceq 'resuming'){throw 'Finish the interrupted Resume before a new Pause'}
@@ -368,12 +257,12 @@ function Invoke-ClaudeGuardMaintenance {
    if($record.TaskShape -cne $policy.TaskShape){throw 'Maintenance belongs to a different task definition'}
    $beforeDisable=Get-ClaudeContinuityObservation -StateRoot $statePath -Policy $policy
    if(-not $beforeDisable.TaskMatches -or -not $beforeDisable.IdentityVerified -or @($beforeDisable.Processes).Count -gt 1 -or @($beforeDisable.TaskInstanceIds).Count -ne @($beforeDisable.Processes).Count -or (@($beforeDisable.Processes).Count -eq 1 -and $beforeDisable.TaskInstanceProcessId -ne $beforeDisable.Processes[0].ProcessId) -or (-not $record.BeforeEnabled -and $beforeDisable.TaskEnabled)){throw 'Task or process changed before maintenance disable; preserve it'}
-   Disable-ScheduledTask -TaskName $policy.TaskName -TaskPath '\' -ErrorAction Stop|Out-Null
+   Disable-ClaudeGuardTask $policy.TaskName
    $afterDisable=Get-ClaudeContinuityObservation -StateRoot $statePath -Policy $policy
    if(-not $afterDisable.TaskMatches -or $afterDisable.TaskEnabled -or -not $afterDisable.IdentityVerified){throw 'Independent task change after disable; no instance was stopped'}
    if(@($afterDisable.TaskInstanceIds).Count){
     if(@($beforeDisable.TaskInstanceIds).Count -ne 1 -or @($afterDisable.TaskInstanceIds).Count -ne 1 -or $afterDisable.TaskInstanceIds[0] -ine $beforeDisable.TaskInstanceIds[0]){throw 'Replacement appeared during pause; retry explicit Pause without stopping it'}
-    $beforeDisable.TaskInstance.Stop()
+    Stop-ClaudeGuardTaskInstance $beforeDisable.TaskInstance ([string]$beforeDisable.TaskInstanceIds[0])
    }
    $watch=[Diagnostics.Stopwatch]::StartNew()
    do{
@@ -390,10 +279,10 @@ function Invoke-ClaudeGuardMaintenance {
    $afterIntent=Get-ClaudeContinuityObservation -StateRoot $statePath -Policy $policy
    if(-not $afterIntent.TaskMatches -or -not $afterIntent.IdentityVerified -or (-not $record.BeforeEnabled -and $afterIntent.TaskEnabled)){throw 'Independent task change after Resume intent; preserve it'}
    if($record.BeforeEnabled){
-    Enable-ScheduledTask -TaskName $policy.TaskName -TaskPath '\' -ErrorAction Stop|Out-Null
+    Enable-ClaudeGuardTask $policy.TaskName
     $beforeStart=Get-ClaudeContinuityObservation -StateRoot $statePath -Policy $policy
     if(-not $beforeStart.TaskEnabled -or -not $beforeStart.TaskMatches -or -not $beforeStart.IdentityVerified -or @($beforeStart.Processes).Count -gt 1 -or @($beforeStart.TaskInstanceIds).Count -ne @($beforeStart.Processes).Count -or (@($beforeStart.Processes).Count -eq 1 -and $beforeStart.TaskInstanceProcessId -ne $beforeStart.Processes[0].ProcessId)){throw 'Independent task change before Resume start; preserve it'}
-    if(@($beforeStart.Processes).Count -eq 0 -and $beforeStart.TaskState -ceq 'Ready'){Start-ScheduledTask -TaskName $policy.TaskName -TaskPath '\' -ErrorAction Stop}
+    if(@($beforeStart.Processes).Count -eq 0 -and $beforeStart.TaskState -ceq 'Ready'){Start-ClaudeGuardTask $policy.TaskName}
    }
    $record.Status='closed';$record|Add-Member NoteProperty ClosedUtc ([datetime]::UtcNow.ToString('o')) -Force
    Write-SwitcherJson $path $record

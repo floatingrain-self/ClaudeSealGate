@@ -1,4 +1,11 @@
 ﻿# Bounded route evidence recovery. The worker never publishes evidence.
+function Initialize-ClaudeRouteRecoveryExecutionNative {
+ if('ClaudeRouteRecoveryExecution' -as [type]){return}
+ Add-Type -ReferencedAssemblies @([System.Management.Automation.Job].Assembly.Location,'System.dll') -TypeDefinition @'
+using System;using System.Management.Automation;using System.Threading.Tasks;
+public static class ClaudeRouteRecoveryExecution { public static Task StopScanAsync(Job job){return Task.Factory.StartNew(()=>job.StopJob());} }
+'@
+}
 function New-ClaudeRouteRecoveryState {
  [pscustomobject]@{Job=$null;Nonce='';Key='';StartedUtc=[datetime]::MinValue;NextUtc=[datetime]::MinValue;Attempts=0;LastCode='idle';CancelPending=$false;CancelTask=$null;Files=@();SettingsHash='';DeadlineSeconds=45}
 }
@@ -41,10 +48,10 @@ function Test-ClaudeRouteRecoveryResult($Result,[string]$Nonce,[string]$ModuleHa
 function Get-ClaudeRouteRecoveryFileSeals([string]$Base,$Settings,[string]$CodeRoot='',[string]$TrustRoot=''){
  if(-not $CodeRoot){$CodeRoot=$Base}
  if(-not $TrustRoot){$TrustRoot=$Base}
- $names=@('GuardRouteRecovery.ps1','ClashService.ps1','ClashProxy.ps1','GuardBoundary.ps1','SwitcherHealth.ps1','ClaudeEntry.ps1','protected-claude.json','protected-firefox.json')
- $expected=@{'GuardRouteRecovery.ps1'=$Settings.RouteRecoveryModuleHash;'ClashService.ps1'=$Settings.ClashServiceModuleHash;'ClashProxy.ps1'=$Settings.ClashModuleHash;'GuardBoundary.ps1'=$Settings.BoundaryModuleHash}
+ $names=@('GuardRouteRecovery.ps1','ClashService.ps1','ClashProxy.ps1','GuardBoundaryQuery.ps1','GuardMaintenanceQuery.ps1','SwitcherHealth.ps1','GuardEntryQuery.ps1','protected-claude.json','protected-firefox.json')
+ $expected=@{'GuardRouteRecovery.ps1'=$Settings.RouteRecoveryModuleHash;'ClashService.ps1'=$Settings.ClashServiceModuleHash;'ClashProxy.ps1'=$Settings.ClashModuleHash;'GuardBoundaryQuery.ps1'=$Settings.GuardBoundaryQueryModuleHash;'GuardMaintenanceQuery.ps1'=$Settings.GuardMaintenanceQueryModuleHash}
  $isFull=[bool]$Settings.PSObject.Properties['Mode']
- foreach($extra in @(@('SwitcherHealth.ps1','SwitcherHealthModuleHash'),@('ClaudeEntry.ps1','ClaudeEntryModuleHash'))){
+ foreach($extra in @(@('GuardMaintenanceQuery.ps1','GuardMaintenanceQueryModuleHash'),@('SwitcherHealth.ps1','SwitcherHealthModuleHash'),@('GuardEntryQuery.ps1','GuardEntryQueryModuleHash'))){
   $ep=$Settings.PSObject.Properties[$extra[1]]
   if($isFull -or $ep){$expected[$extra[0]]=if($ep){[string]$ep.Value}else{''}}
  }
@@ -58,7 +65,7 @@ function Get-ClaudeRouteRecoveryFileSeals([string]$Base,$Settings,[string]$CodeR
 function Test-ClaudeRouteRecoveryFileSeals([string]$Base,$Files,[string]$CodeRoot='',[string]$TrustRoot=''){
  if(-not $CodeRoot){$CodeRoot=$Base}
  if(-not $TrustRoot){$TrustRoot=$Base}
- try{foreach($file in $Files){$root=if($file.Name -like '*.json'){$TrustRoot}else{$CodeRoot};if((Get-FileHash -LiteralPath (Join-Path $root $file.Name) -ErrorAction Stop).Hash -cne $file.Sha256){return $false}};return (@($Files).Count -eq 8)}catch{return $false}
+ try{foreach($file in $Files){$root=if($file.Name -like '*.json'){$TrustRoot}else{$CodeRoot};if((Get-FileHash -LiteralPath (Join-Path $root $file.Name) -ErrorAction Stop).Hash -cne $file.Sha256){return $false}};return (@($Files).Count -eq 9)}catch{return $false}
 }
 function Start-ClaudeRouteRecoveryJob([string]$Base,[string]$ModuleHash,[string]$Nonce,[string]$Key,[datetime]$Started,$Files,[string]$SettingsHash,[string]$CodeRoot='',[string]$TrustRoot='',[string]$StateRoot=''){
  if(-not $CodeRoot){$CodeRoot=$Base};if(-not $TrustRoot){$TrustRoot=$Base};if(-not $StateRoot){$StateRoot=$Base}
@@ -74,12 +81,13 @@ function Start-ClaudeRouteRecoveryJob([string]$Base,[string]$ModuleHash,[string]
    if((Get-FileHash -LiteralPath (Join-Path $trustRoot 'guard-settings.json')).Hash -cne $settingsHash){throw 'Settings changed'}
    $preSettings=[IO.File]::ReadAllText((Join-Path $trustRoot 'guard-settings.json'),[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
    $hasFullSeals=[bool]$preSettings.PSObject.Properties['Mode']
-   $sealFieldMap=@{'SwitcherHealth.ps1'='SwitcherHealthModuleHash';'ClashProxy.ps1'='ClashModuleHash';'ClashService.ps1'='ClashServiceModuleHash';'ClaudeEntry.ps1'='ClaudeEntryModuleHash';'GuardBoundary.ps1'='BoundaryModuleHash';'GuardRouteRecovery.ps1'='RouteRecoveryModuleHash'}
+   $GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
+   $sealFieldMap=@{'SwitcherHealth.ps1'='SwitcherHealthModuleHash';'ClashProxy.ps1'='ClashModuleHash';'ClashService.ps1'='ClashServiceModuleHash';'GuardEntryQuery.ps1'='GuardEntryQueryModuleHash';'GuardBoundaryQuery.ps1'='GuardBoundaryQueryModuleHash';'GuardMaintenanceQuery.ps1'='GuardMaintenanceQueryModuleHash';'GuardRouteRecovery.ps1'='RouteRecoveryModuleHash'}
    $fileMap=@{};foreach($file in $files){$root=if($file.Name -like '*.json'){$trustRoot}else{$codeRoot};$fileMap[[string]$file.Name]=[string]$file.Sha256;if((Get-FileHash -LiteralPath (Join-Path $root $file.Name)).Hash -cne $file.Sha256){throw 'Worker input changed'}}
    if((Get-FileHash -LiteralPath (Join-Path $codeRoot 'GuardRouteRecovery.ps1')).Hash -cne $moduleHash){throw 'Worker recovery seal changed'}
    $heldStreams=New-Object Collections.Generic.List[object]
    try{
-    foreach($name in @('SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1','ClaudeEntry.ps1','GuardBoundary.ps1','GuardRouteRecovery.ps1')){
+    foreach($name in @('GuardMaintenanceQuery.ps1','SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1','GuardEntryQuery.ps1','GuardBoundaryQuery.ps1','GuardRouteRecovery.ps1')){
      $p=Join-Path $codeRoot $name
      $exp=if($name -ceq 'GuardRouteRecovery.ps1'){$moduleHash}elseif($fileMap.ContainsKey($name)){$fileMap[$name]}else{''}
      if($exp -cnotmatch '^[A-F0-9]{64}$'){throw 'Worker module seal missing'}
@@ -92,7 +100,7 @@ function Start-ClaudeRouteRecoveryJob([string]$Base,[string]$ModuleHash,[string]
      $st=[IO.File]::Open($p,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);$heldStreams.Add($st)
      $sha=[Security.Cryptography.SHA256]::Create();try{$act=([BitConverter]::ToString($sha.ComputeHash($st))).Replace('-','')}finally{$sha.Dispose()}
      if($act -cne $exp){throw 'Worker module changed'}
-     . $p
+     if($name -ceq 'SwitcherHealth.ps1'){. $p -MaintenanceTrustRoot $trustRoot}else{. $p}
     }
    }finally{foreach($st in $heldStreams){$st.Dispose()}}
    $settings=Read-SwitcherJson (Join-Path $trustRoot 'guard-settings.json')
@@ -141,8 +149,12 @@ function Publish-ClaudeRouteRecoveryCandidate([string]$Base,$Settings,$State,$Re
  if(([datetime]::UtcNow-$State.StartedUtc.ToUniversalTime()).TotalSeconds -gt $State.DeadlineSeconds){throw 'Deadline expired during commit inspection'}
  Save-ClaudeServiceRouteProof $Result.Proof $prior -StateRoot $StateRoot
 }
-function Update-ClaudeRouteRecovery($State,[string]$Base,$Settings,$Full,$Boundary,[bool]$Integrity,[datetime]$Now,[string]$CodeRoot='',[string]$TrustRoot='',[string]$StateRoot=''){
+function Update-ClaudeRouteRecovery($State,[string]$Base,$Settings,$Full,$Boundary,[bool]$Integrity,[datetime]$Now,[string]$CodeRoot='',[string]$TrustRoot='',[string]$StateRoot='',$EvidenceState=$null,$Context=$null){
  if(-not $CodeRoot){$CodeRoot=$Base};if(-not $TrustRoot){$TrustRoot=$Base};if(-not $StateRoot){$StateRoot=$Base}
+ if($EvidenceState -and $Context){
+  $evidence=Resolve-ClaudeRouteBoundaryEvidence $EvidenceState $Context $Settings $Boundary $Integrity $Now
+  $Boundary=$evidence.Boundary;$Integrity=$evidence.Integrity
+ }
  $seals=$false
  try{$seals=($Settings.Mode -ceq 'Clash' -and $Settings.ClashServiceMode -and $Settings.RequireClashTun -eq $true -and (Get-FileHash -LiteralPath (Join-Path $CodeRoot 'GuardRouteRecovery.ps1')).Hash -ceq $Settings.RouteRecoveryModuleHash -and (Test-ClaudeRouteRecoveryBoundary $Boundary $Integrity $Now $Settings.BoundaryModuleHash))}catch{}
  $bHash=if($Settings -and $Settings.PSObject.Properties['BoundaryModuleHash']){[string]$Settings.BoundaryModuleHash}else{''}
@@ -150,7 +162,7 @@ function Update-ClaudeRouteRecovery($State,[string]$Base,$Settings,$Full,$Bounda
  if($decision.Action -eq 'none'){$State.LastCode='proof-valid';$State.Attempts=0}
  if($decision.Action -eq 'cancel'){
   $State.Nonce=[guid]::NewGuid().ToString('N');$State.CancelPending=$true;$State.LastCode='cancelled-stale-or-deadline';$State.NextUtc=$Now.AddSeconds((Get-ClaudeRouteRecoveryBackoff $State.Attempts))
-  try{$State.CancelTask=[ClaudeBoundaryRoute]::StopScanAsync($State.Job)}catch{}
+  try{$State.CancelTask=[ClaudeRouteRecoveryExecution]::StopScanAsync($State.Job)}catch{}
  }
  if($State.Job -and $State.Job.State -in @('Completed','Failed','Stopped')){
   try{

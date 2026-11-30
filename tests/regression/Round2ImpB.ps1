@@ -9,9 +9,8 @@ New-Item -ItemType Directory -Path $work -Force|Out-Null
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $csc=Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 function Write-JsonNoBom([string]$Path,$Obj){[IO.File]::WriteAllText($Path,($Obj|ConvertTo-Json -Depth 10),(New-Object Text.UTF8Encoding($false)))}
@@ -30,7 +29,7 @@ function Run-PsChild([string[]]$ArgList){
 }
 
 # --- REV-IMP-10: Verify-ClaudeClashRoute & claude-switch -Base resolve codePath from Base and validate separated roots ---
-Check 'REV-IMP-10: Verify-ClaudeClashRoute and claude-switch resolve modules from Base and enforce explicit bootstrap context' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-10: Verify-ClaudeClashRoute and claude-switch resolve modules from Base and enforce explicit bootstrap context' {
     # 1) Legacy -Base for Verify-ClaudeClashRoute loads from $Base (not empty $PSScriptRoot) and dot-sources at script scope
     $v10Code=New-IsoDir 'i10-vcode'; $v10Base=New-IsoDir 'i10-vbase'
     Copy-Item -LiteralPath (Join-Path $Source 'Verify-ClaudeClashRoute.ps1') -Destination $v10Code -Force
@@ -47,7 +46,7 @@ function Get-ClaudeClashProxyStatus($Settings,[string]$TrustRoot='',[string]$Sta
 }
 '@,(New-Object Text.UTF8Encoding($false)))
     [IO.File]::WriteAllText((Join-Path $v10Base 'ClashService.ps1'),'# hash-only',(New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText((Join-Path $v10Base 'GuardBoundary.ps1'),@'
+    [IO.File]::WriteAllText((Join-Path $v10Base 'GuardBoundaryQuery.ps1'),@'
 function Get-ClaudeBoundaryTunStatus($Settings,$LiveTun){
     [pscustomobject]@{Healthy=[bool]$LiveTun;Code='ok'}
 }
@@ -62,7 +61,7 @@ function Get-ClaudeClashProxyStatus($Settings,[string]$TrustRoot='',[string]$Sta
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $v10Base 'SwitcherHealth.ps1'))
         ClashModuleHash=(Get-Sha (Join-Path $v10Base 'ClashProxy.ps1'))
         ClashServiceModuleHash=(Get-Sha (Join-Path $v10Base 'ClashService.ps1'))
-        BoundaryModuleHash=(Get-Sha (Join-Path $v10Base 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Get-Sha (Join-Path $v10Base 'GuardBoundaryQuery.ps1'))
     }
     Write-JsonNoBom (Join-Path $v10Base 'guard-settings.json') $s10
 
@@ -82,18 +81,18 @@ function Invoke-ClaudeClashServiceBridge(`$Settings,[string]`$Op,`$Arg,[string]`
 
     # 2) Explicit 4-root mode validates New-ClaudeGuardBootstrapContext (fails closed on missing install-binding.json)
     $v10eC=New-IsoDir 'i10-ec'; $v10eT=New-IsoDir 'i10-et'; $v10eS=New-IsoDir 'i10-es'; $v10eU=New-IsoDir 'i10-eu'
-    foreach($n in @('Verify-ClaudeClashRoute.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1','GuardBoundary.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $v10eC -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $v10eC -Force
     Write-JsonNoBom (Join-Path $v10eT 'guard-settings.json') ([pscustomobject]@{
         Schema=1
         GuardContextModuleHash=(Get-Sha (Join-Path $v10eC 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $v10eC 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $v10eC 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $v10eC 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $v10eC 'GuardMaintenanceQuery.ps1'))
         ClashModuleHash=(Get-Sha (Join-Path $v10eC 'ClashProxy.ps1'))
         ClashServiceModuleHash=(Get-Sha (Join-Path $v10eC 'ClashService.ps1'))
         BoundaryModuleHash=(Get-Sha (Join-Path $v10eC 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Get-Sha (Join-Path $v10eC 'GuardBoundaryQuery.ps1'))
     })
     $rVExp=Run-PsChild @('-NoProfile','-NonInteractive','-Command',("`$r=& '$(Join-Path $v10eC 'Verify-ClaudeClashRoute.ps1')' -CodeRoot '$v10eC' -TrustRoot '$v10eT' -StateRoot '$v10eS' -UserDataRoot '$v10eU'; `$r|ConvertTo-Json -Compress"))
     $oVExp=$rVExp.Stdout.Trim()|ConvertFrom-Json
@@ -102,28 +101,25 @@ function Invoke-ClaudeClashServiceBridge(`$Settings,[string]`$Op,`$Arg,[string]`
     # 3) claude-switch -Base loads modules from $Base even when claude-switch.ps1 sits alone in a separate dir
     $swCode=New-IsoDir 'i10-swcode'; $swBase=New-IsoDir 'i10-swbase'
     Copy-Item -LiteralPath (Join-Path $Source 'claude-switch.ps1') -Destination $swCode -Force
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $swBase -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $swBase -Force
     Write-JsonNoBom (Join-Path $swBase 'guard-settings.json') ([pscustomobject]@{
         Schema=1
         GuardContextModuleHash=(Get-Sha (Join-Path $swBase 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $swBase 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $swBase 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $swBase 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $swBase 'GuardMaintenanceQuery.ps1'))
     })
     $rSw=Run-PsChild @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $swCode 'claude-switch.ps1'),'status','-Base',$swBase)
     Assert ($rSw.ExitCode -eq 0 -and $rSw.Stdout.Trim() -ceq 'current=none hasA=0 hasB=0') ('claude-switch -Base failed to resolve codePath=Base: exit='+$rSw.ExitCode+' out='+$rSw.Stdout+' err='+$rSw.Stderr)
 }
 
 # --- REV-IMP-11: Invoke-Fix acquires lock, blocks under maintenance, and stream-locks route check ---
-Check 'REV-IMP-11: claude-switch Invoke-Fix checks maintenance state and enforces admission lock' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-11: claude-switch Invoke-Fix checks maintenance state and enforces admission lock' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardContinuity.ps1')
     $c11=New-IsoDir 'i11'
-    foreach($n in @('claude-switch.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $c11 -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $c11 -Force
     $xml='<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Settings><Enabled>true</Enabled></Settings></Task>'
     $shape=Get-ClaudeContinuityTaskShape $xml
     $xmlHash=Get-ClaudeContinuityHash ([Text.Encoding]::Unicode.GetBytes($xml))
@@ -133,6 +129,7 @@ Check 'REV-IMP-11: claude-switch Invoke-Fix checks maintenance state and enforce
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $c11 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $c11 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $c11 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $c11 'GuardMaintenanceQuery.ps1'))
         ContinuityModuleHash=(Get-Sha (Join-Path $c11 'GuardContinuity.ps1'))
     })
     Write-JsonNoBom (Join-Path $c11 'guard-maintenance.json') ([pscustomobject]@{
@@ -152,11 +149,12 @@ Check 'REV-IMP-11: claude-switch Invoke-Fix checks maintenance state and enforce
 }
 
 # --- REV-IMP-12: WebRTCProbe fails fast on invalid POST payload instead of waiting 40s timeout ---
-Check 'REV-IMP-12: WebRTCProbe records POST validation error immediately without 40s timeout' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-12: WebRTCProbe records POST validation error immediately without 40s timeout' {
     Assert (Test-Path -LiteralPath $csc -PathType Leaf) 'Missing 64-bit csc.exe'
     $w12=New-IsoDir 'i12'; $run12=New-IsoDir 'i12-run'
     Copy-Item -LiteralPath (Join-Path $Source 'WebRTCProbe.ps1') -Destination $w12 -Force
     Copy-Item -LiteralPath (Join-Path $Source 'DashboardModel.ps1') -Destination $w12 -Force
+    Copy-Item -LiteralPath (Join-Path $Source 'DashboardPanelModel.ps1') -Destination $w12 -Force
     $fakePf=New-IsoDir 'i12-pf'
     $edgeDir=Join-Path $fakePf 'Microsoft\Edge\Application'
     New-Item -ItemType Directory -Path $edgeDir -Force|Out-Null
@@ -207,15 +205,13 @@ class StubEdge {
 }
 
 # --- REV-IMP-13: Start-ClaudeFirefox honors policy FirefoxRoot and requires FirefoxProxyModuleHash ---
-Check 'REV-IMP-13: Start-ClaudeFirefox uses policy FirefoxRoot and refuses missing FirefoxProxyModuleHash' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-13: Start-ClaudeFirefox uses policy FirefoxRoot and refuses missing FirefoxProxyModuleHash' {
     $d13=New-IsoDir 'i13'; $fxRoot=New-IsoDir 'i13-custom-fx'
     $fxDist=Join-Path $fxRoot 'distribution'; New-Item -ItemType Directory -Path $fxDist -Force|Out-Null
     $fxExe=Join-Path $fxRoot 'firefox.exe'; [IO.File]::WriteAllBytes($fxExe,[byte[]](0x4D,0x5A,0x90,0x00))
     $polJsonPath=Join-Path $fxDist 'policies.json'; [IO.File]::WriteAllText($polJsonPath,'{"policies":{"DisableTelemetry":true}}',(New-Object Text.UTF8Encoding($false)))
 
-    foreach($n in @('Start-ClaudeFirefox.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $d13 -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $d13 -Force
     [IO.File]::WriteAllText((Join-Path $d13 'SwitcherHealth.ps1'),@'
 function Open-ClaudeSealedModuleStream([string]$LiteralPath,[string]$ExpectedHash,[switch]$CaseSensitiveHash){
     if([string]::IsNullOrWhiteSpace($ExpectedHash) -or $ExpectedHash -cnotmatch '^[A-F0-9]{64}$'){throw 'Module source seal missing'}
@@ -227,7 +223,7 @@ function Enter-ClaudeAdmissionLock([string]$StateRoot){ [pscustomobject]@{Releas
 function Invoke-ClaudeAdmissionCheck($Base,[string]$Op){ @{Healthy=$true;Reason=''} }
 function Get-GuardStatus($Base){ @{code='ok';detail='ok'} }
 '@,(New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText((Join-Path $d13 'GuardBoundary.ps1'),@'
+    [IO.File]::WriteAllText((Join-Path $d13 'GuardBoundaryQuery.ps1'),@'
 function Get-ClaudeBoundaryRuleStates($Rules){ @(@{Rule=[pscustomobject]@{Name='R1'};Scope=[pscustomobject]@{RemoteAddress=@('0.0.0.0/0')}}) }
 function Test-ClaudeBoundaryEffectiveRule($Rule,$Scope,$Program,$States){ $true }
 '@,(New-Object Text.UTF8Encoding($false)))
@@ -252,6 +248,7 @@ function Get-ClaudeFirefoxProxyStatus($Settings,[string]$TrustRoot='',[string]$S
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $d13 'SwitcherHealth.ps1'))
         ClaudeEntryModuleHash=(Get-Sha (Join-Path $d13 'ClaudeEntry.ps1'))
         BoundaryModuleHash=(Get-Sha (Join-Path $d13 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Get-Sha (Join-Path $d13 'GuardBoundaryQuery.ps1'))
         AdmissionPolicyHash=(Get-Sha $admPolPath)
         FirefoxProxyModuleHash=$fxModHash
     }
@@ -279,7 +276,7 @@ function Get-Service{param(`$Name,`$ErrorAction) @('MpsSvc','BFE'|ForEach-Object
 }
 
 # --- REV-IMP-14: Start-ClaudeProtectedDesktop -Gate avoids duplicate Test-ClaudeEntryLaunch & Start-ClaudeProtected passes -Gate ---
-Check 'REV-IMP-14: Start-ClaudeProtectedDesktop reuses pre-verified Desktop Gate and Start-ClaudeProtected forwards it' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-14: Start-ClaudeProtectedDesktop reuses pre-verified Desktop Gate and Start-ClaudeProtected forwards it' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
@@ -337,7 +334,7 @@ function Start-ClaudeProtectedDesktop([string]$Base,[object]$Gate=$null){
 }
 
 # --- REV-IMP-15: QuietHost single-handle script inspection + status sharing retry & GuardContinuity null ExecutablePath ---
-Check 'REV-IMP-15: QuietHost rejects hardlinked Watch-ClaudeGuard and retries sharing conflict; GuardContinuity flags null ExecutablePath' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-15: QuietHost rejects hardlinked Watch-ClaudeGuard and retries sharing conflict; GuardContinuity flags null ExecutablePath' {
     . (Join-Path $Source 'GuardContinuity.ps1')
     $pol15=[pscustomobject]@{
         PowerShellPath=$native
@@ -392,14 +389,13 @@ Check 'REV-IMP-15: QuietHost rejects hardlinked Watch-ClaudeGuard and retries sh
 }
 
 # --- REV-IMP-16: Full-mode PanelProbe updates network cards on gate failure or cancel instead of leaving '等待联网实测' ---
-Check 'REV-IMP-16: DashboardPanelProbe Full mode keeps pending network cards until gate and propagates gate error or cancel' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-16: DashboardPanelProbe Full mode keeps pending network cards until gate and propagates gate error or cancel' {
     $p16=New-IsoDir 'i16'; $r16a=New-IsoDir 'i16-runa'; $r16b=New-IsoDir 'i16-runb'
-    foreach($n in @('DashboardModel.ps1','DashboardPanelModel.ps1','DashboardPaths.ps1','DashboardPanelProbe.ps1','DashboardWorker.ps1','DashboardRtcProbe.ps1','SwitcherHealth.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $p16 -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $p16 -Force
     Write-JsonNoBom (Join-Path $p16 'guard-settings.json') ([pscustomobject]@{
         Schema=1; Mode='Clash'; ProxyPort=17897; ClashGroupName='CG'; ClashNodeName='N1'; ClashConfigPath=(Join-Path $p16 'missing.yaml')
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $p16 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $p16 'GuardMaintenanceQuery.ps1'))
     })
     $res16a=Run-PsChild @('-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',(Join-Path $p16 'DashboardPanelProbe.ps1'),'-RunId',('1'*32),'-Mode','Full','-RunDirectory',$r16a,'-InstallBase',$p16)
     Assert ($res16a.ExitCode -eq 0) ('DashboardPanelProbe Full gate test exited non-zero: '+$res16a.Stderr)
@@ -422,7 +418,7 @@ Check 'REV-IMP-16: DashboardPanelProbe Full mode keeps pending network cards unt
 }
 
 # --- REV-IMP-17: DashboardNodes missing ClashNodeName & atomic restore, RtcContext mandatory roots, SwitcherUI concurrency & incremental targets ---
-Check 'REV-IMP-17: DashboardNodes, DashboardRtcProbe, and SwitcherUI fix concurrency, atomic rollback, error prefix, and incremental targets' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-17: DashboardNodes, DashboardRtcProbe, and SwitcherUI fix concurrency, atomic rollback, error prefix, and incremental targets' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     . (Join-Path $Source 'DashboardRtcProbe.ps1')
 
@@ -475,7 +471,7 @@ Check 'REV-IMP-17: DashboardNodes, DashboardRtcProbe, and SwitcherUI fix concurr
     ) -join "`n"
     [IO.File]::WriteAllText($cfg17,$yaml17+"`n",(New-Object Text.UTF8Encoding($false)))
     $uiSet17=Join-Path $uiDir 'guard-settings.json'
-    Write-JsonNoBom $uiSet17 ([pscustomobject]@{Schema=1;Mode='Clash';ProxyPort=17897;ClashConfigPath=$cfg17;ClashGroupName='CG';ClashNodeName='node-old'})
+    Write-JsonNoBom $uiSet17 ([pscustomobject]@{Schema=1;Mode='Clash';ProxyPort=17897;ClashConfigPath=$cfg17;ClashGroupName='CG';ClashNodeName='node-old';GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $uiDir 'GuardMaintenanceQuery.ps1'))})
     $origYaml17=[IO.File]::ReadAllText($cfg17)
 
     $uiBody=[IO.File]::ReadAllText((Join-Path $uiDir 'SwitcherUI.ps1'),[Text.Encoding]::UTF8)
@@ -542,7 +538,4 @@ Check 'REV-IMP-17: DashboardNodes, DashboardRtcProbe, and SwitcherUI fix concurr
     Assert ([IO.File]::ReadAllText($cfg17) -ceq $origYaml17) 'Atomic rollback altered YAML content'
 }
 
-$result=@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

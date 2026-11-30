@@ -27,6 +27,7 @@ if(-not (Test-Path -LiteralPath $preSettingsPath -PathType Leaf)){
     throw ('Bootstrap guard-settings.json missing: ' + $preSettingsPath)
 }
 $preSettings = [IO.File]::ReadAllText($preSettingsPath, [Text.Encoding]::UTF8).TrimStart([char]0xFEFF) | ConvertFrom-Json
+$GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
 function Open-ClaudeSealedModule([string]$ModulePath,[string]$ExpectedHash){
     if([string]::IsNullOrWhiteSpace($ExpectedHash) -or $ExpectedHash -cnotmatch '^[A-F0-9]{64}$'){
         throw ('Missing or invalid module seal for ' + $ModulePath)
@@ -51,7 +52,7 @@ function Open-ClaudeSealedModule([string]$ModulePath,[string]$ExpectedHash){
 foreach($bm in @(
     @{Name='SwitcherHealth.ps1';Field='SwitcherHealthModuleHash'},
     @{Name='FirefoxProxy.ps1';Field='FirefoxProxyModuleHash'},
-    @{Name='ClaudeEntry.ps1';Field='ClaudeEntryModuleHash'},
+    @{Name='GuardEntryQuery.ps1';Field='GuardEntryQueryModuleHash'},
     @{Name='GuardContext.ps1';Field='GuardContextModuleHash'},
     @{Name='GuardRuntime.ps1';Field='GuardRuntimeModuleHash'},
     @{Name='InstallBinding.ps1';Field='InstallBindingModuleHash'}
@@ -60,7 +61,7 @@ foreach($bm in @(
     $expected = if($prop){[string]$prop.Value}else{''}
     $modPath = Join-Path $PSScriptRoot $bm.Name
     $modStream = Open-ClaudeSealedModule $modPath $expected
-    try{ . $modPath }finally{ $modStream.Dispose() }
+    try{ if($bm.Name -ceq 'SwitcherHealth.ps1'){. $modPath -MaintenanceTrustRoot $preTrustRoot}else{. $modPath} }finally{ $modStream.Dispose() }
 }
 
 # 构造运行上下文。生产与测试共用 New-ClaudeGuardBootstrapContext。
@@ -124,16 +125,20 @@ try {
             Guard-Log 'maintenance-blocked' @{Mode=$maintenance.Mode}
         }else{
             if($settings.Mode -cnotin @('v2rayN','Clash')){throw 'Unsupported proxy mode.'}
-            $modPath = Join-Path $codeRoot 'GuardBoundary.ps1'
-            $modStream = Open-ClaudeSealedModule $modPath ([string](Get-SwitcherPropertyValue $settings 'BoundaryModuleHash'))
-            try{ . $modPath }finally{ $modStream.Dispose() }
+            foreach($boundaryModule in @(@{Name='GuardBoundaryQuery.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'GuardBoundaryQueryModuleHash'))},@{Name='GuardBoundary.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'BoundaryModuleHash'))})){
+                $modPath = Join-Path $codeRoot $boundaryModule.Name
+                $modStream = Open-ClaudeSealedModule $modPath $boundaryModule.Hash
+                try{ . $modPath }finally{ $modStream.Dispose() }
+            }
             if($settings.Mode -ceq 'Clash' -and (Get-SwitcherPropertyValue $settings 'ClashServiceMode')){
-                foreach($seal in @(@{Name='ClashProxy.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'ClashModuleHash'))},@{Name='ClashService.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'ClashServiceModuleHash'))},@{Name='GuardRouteRecovery.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'RouteRecoveryModuleHash'))})){
+                foreach($seal in @(@{Name='ClashProxy.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'ClashModuleHash'))},@{Name='ClashService.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'ClashServiceModuleHash'))},@{Name='GuardBoundaryEvidence.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'GuardBoundaryEvidenceModuleHash'))},@{Name='GuardRouteRecovery.ps1';Hash=([string](Get-SwitcherPropertyValue $settings 'RouteRecoveryModuleHash'))})){
                     $modPath = Join-Path $codeRoot $seal.Name
                     $modStream = Open-ClaudeSealedModule $modPath $seal.Hash
                     try{ . $modPath }finally{ $modStream.Dispose() }
                 }
+                Initialize-ClaudeRouteRecoveryExecutionNative
                 $routeRecovery=New-ClaudeRouteRecoveryState
+                $routeBoundaryEvidence=New-ClaudeBoundaryEvidenceState
                 $fullWorker=New-ClaudeServiceFullWorkerState $BasePath $settings $codeRoot $trustRoot $stateRoot
                 Initialize-ClaudeServiceFullWorker $fullWorker $settings
             }
@@ -144,6 +149,7 @@ try {
             $activeGeneration=$admission.Generation;$expectedProgramCount=$admission.ExpectedCount
             $approved=@(@($manifest.Programs|ForEach-Object Path)+@($fx.Rules|Where-Object Role -eq Browser|ForEach-Object Program))
             Initialize-ClaudeBoundaryNative
+            Initialize-ClaudeBoundaryExecutionNative
             # Firefox 根从清单的 FirefoxSource 推导，不写死安装位置。
             $firefoxRoot = if ($fx.FirefoxSource) { Split-Path ([string]$fx.FirefoxSource) -Parent } else { '' }
             $roots=@(@((Join-Path $manifest.PackageRoot 'app'))+@($firefoxRoot)+@($manifest.Programs|Where-Object Role -eq CLI|ForEach-Object {Split-Path $_.Path -Parent})|Where-Object {$_}|Sort-Object -Unique)
@@ -167,7 +173,7 @@ try {
                 }
                 if($boundaryJob -and -not $boundaryAborted -and ([datetime]::UtcNow-$boundaryStarted).TotalSeconds -gt $boundaryLimit){
                     $boundaryAborted=$true;$boundaryNonce=[guid]::NewGuid().ToString('N');$boundary=[pscustomobject]@{Healthy=$false;CheckedUtc=[datetime]::UtcNow.ToString('o');Code='boundary-worker-deadline'}
-                    try{$cancelTask=[ClaudeBoundaryRoute]::StopScanAsync($boundaryJob)}catch{}
+                    try{$cancelTask=[ClaudeBoundaryExecution]::StopScanAsync($boundaryJob)}catch{}
                     if($boundaryRescanImmediate){$nextBoundary=[datetime]::MinValue}else{$nextBoundary=[datetime]::UtcNow.AddSeconds(60)}
                 }
                 if(-not $boundaryJob -and [datetime]::UtcNow -ge $nextBoundary){
@@ -194,7 +200,7 @@ try {
                 if(-not $liveTun -and $cachedHealth.PSObject.Properties['RecoveryPrerequisites'] -and $cachedHealth.RecoveryPrerequisites.PSObject.Properties['LiveTun']){$liveTun=$cachedHealth.RecoveryPrerequisites.LiveTun}
                 $tun=Get-ClaudeBoundaryTunStatus $settings $liveTun
                 $boundaryReady=($integrityVerified -and $boundary -and $boundary.Healthy -and ([datetime]::UtcNow-([datetime]$boundary.CheckedUtc).ToUniversalTime()).TotalSeconds -le 90)
-                if($routeRecovery){$routeRecovery=Update-ClaudeRouteRecovery $routeRecovery $BasePath $settings $cachedHealth $boundary $integrityVerified ([datetime]::UtcNow) -CodeRoot $codeRoot -TrustRoot $trustRoot -StateRoot $stateRoot}
+                if($routeRecovery){$routeRecovery=Update-ClaudeRouteRecovery $routeRecovery $BasePath $settings $cachedHealth $boundary $integrityVerified ([datetime]::UtcNow) -CodeRoot $codeRoot -TrustRoot $trustRoot -StateRoot $stateRoot -EvidenceState $routeBoundaryEvidence -Context $guardContext}
                 $reasons=@($cachedHealth.Reasons)
                 $generation=Invoke-ClaudeAdmissionCheck -Context $guardContext -Operation 'RuntimeGeneration'
                 $generationReady=($generation.Healthy -and $generation.Generation -ceq $activeGeneration -and $generation.ExpectedCount -eq $expectedProgramCount)

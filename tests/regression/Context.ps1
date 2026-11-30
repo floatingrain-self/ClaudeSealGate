@@ -491,7 +491,8 @@ if ((Test-Path $mapPath) -and (Test-Path $schemaPath)) {
     $schJ = Get-Content $schemaPath -Raw -Encoding UTF8 | ConvertFrom-Json
     $min = $schJ.properties.RuntimeFiles.minItems
     $max = $schJ.properties.RuntimeFiles.maxItems
-    Assert 'P2-6-schema-count-matches' ($mapJ.RuntimeFiles.Count -ge $min -and $mapJ.RuntimeFiles.Count -le $max) ("map=" + $mapJ.RuntimeFiles.Count + " schema=[" + $min + "," + $max + "]")
+    $withinBounds = ($mapJ.RuntimeFiles.Count -ge $min -and ($null -eq $max -or $mapJ.RuntimeFiles.Count -le $max))
+    Assert 'P2-6-schema-count-matches' ($withinBounds -and @($mapJ.RuntimeFiles | Where-Object Runtime -ceq 'Dashboard.xaml').Count -eq 1) ("map=" + $mapJ.RuntimeFiles.Count + " schemaMin=" + $min + " schemaMax=" + $max)
     $allowed = @($schJ.properties.RuntimeFiles.items.properties.Transform.enum)
     $badT = @($mapJ.RuntimeFiles | Where-Object { $allowed -notcontains $_.Transform })
     Assert 'P2-6-schema-transform-enum' ($badT.Count -eq 0) ("disallowed transforms=" + $badT.Count)

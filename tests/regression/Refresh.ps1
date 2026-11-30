@@ -5,6 +5,7 @@ $ErrorActionPreference='Stop'
 $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 
 $ErrorActionPreference='Stop';$fixture=Join-Path $OutputRoot ($Tag+'-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $fixture|Out-Null;Get-ChildItem -LiteralPath $Source -File|Copy-Item -Destination $fixture
+[IO.File]::WriteAllText((Join-Path $fixture 'guard-settings.json'),([pscustomobject]@{GuardMaintenanceQueryModuleHash=(Get-FileHash -LiteralPath (Join-Path $fixture 'GuardMaintenanceQuery.ps1') -Algorithm SHA256).Hash}|ConvertTo-Json -Compress),(New-Object Text.UTF8Encoding($false)))
 $body=Get-Content -LiteralPath (Join-Path $fixture 'SwitcherUI.ps1') -Raw -Encoding UTF8
 # This test copy owns its WPF window; keep it offscreen and do not activate it.
 $body=$body.Replace('$win.Show();', '$win.WindowStartupLocation="Manual";$win.ShowActivated=$false;$win.ShowInTaskbar=$false;$win.Left=-32000;$win.Top=-32000;$win.Show();')

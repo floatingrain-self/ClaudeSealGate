@@ -7,9 +7,8 @@ $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 function Run-PsChild([string[]]$ArgList){
@@ -27,7 +26,7 @@ function Run-PsChild([string[]]$ArgList){
 }
 
 # --- R3-CRIT-01: route recovery worker envelope carries Nonce/ModuleHash/ContextKey ---
-Check 'R3-CRIT-01: Start-ClaudeRouteRecoveryJob envelope carries Nonce, ModuleHash and ContextKey' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R3-CRIT-01: Start-ClaudeRouteRecoveryJob envelope carries Nonce, ModuleHash and ContextKey' {
     $file=Join-Path $Source 'GuardRouteRecovery.ps1'
     $tokens=$null;$errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
@@ -60,7 +59,7 @@ Check 'R3-CRIT-01: Start-ClaudeRouteRecoveryJob envelope carries Nonce, ModuleHa
 }
 
 # --- R3-CRIT-02: Write-CurrentAccount replaces an existing current.txt under PS 5.1 ---
-Check 'R3-CRIT-02: claude-switch Write-CurrentAccount replaces existing current.txt (PS 5.1 File.Replace)' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R3-CRIT-02: claude-switch Write-CurrentAccount replaces existing current.txt (PS 5.1 File.Replace)' {
     $file=Join-Path $Source 'claude-switch.ps1'
     $text=[IO.File]::ReadAllText($file)
     Assert ($text -notmatch '\[IO\.File\]::Replace\([^\r\n]*,\s*\$null\s*\)') 'claude-switch still passes bare $null to File.Replace'
@@ -97,7 +96,7 @@ Write-CurrentAccount 'A'
 }
 
 # --- R3-CRIT-03: RTC context stays non-strict when all four roots are the same ---
-Check 'R3-CRIT-03: New-DashboardRtcContext does not force strict mode for identical roots' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R3-CRIT-03: New-DashboardRtcContext does not force strict mode for identical roots' {
     $file=Join-Path $Source 'DashboardRtcProbe.ps1'
     $tokens=$null;$errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
@@ -138,7 +137,7 @@ Check 'R3-CRIT-03: New-DashboardRtcContext does not force strict mode for identi
 }
 
 # --- R3-CRIT-04: explicit-proxy mode keeps launch enabled and does not mislabel the TUN card ---
-Check 'R3-CRIT-04: explicit proxy (TunRequired=false) keeps CanLaunch true and TUN card actionable' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R3-CRIT-04: explicit proxy (TunRequired=false) keeps CanLaunch true and TUN card actionable' {
     . (Join-Path $Source 'DashboardPanelModel.ps1')
     . (Join-Path $Source 'DashboardModel.ps1')
 
@@ -170,7 +169,4 @@ Check 'R3-CRIT-04: explicit proxy (TunRequired=false) keeps CanLaunch true and T
     Assert ($failAction.Kind -ceq 'OpenProxy') 'TUN failure no longer offers the proxy settings action'
 }
 
-$result=@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

@@ -72,7 +72,7 @@ if($hasExplicitRoots){
 }
 $base=$Base
 $preSettingsPath=Join-Path $trustPath 'guard-settings.json'
-if(-not (Test-Path -LiteralPath $preSettingsPath -PathType Leaf)){throw ('Guard settings missing: '+$preSettingsPath)}
+if(-not (Test-Path -LiteralPath $preSettingsPath -PathType Leaf)){throw ('deployment-missing: 请先运行项目 scripts\SetupUI.ps1 完成环境检查与部署；不会自动下载依赖。Guard settings missing: '+$preSettingsPath)}
 $preSettings=[IO.File]::ReadAllText($preSettingsPath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
 $shProp=$preSettings.PSObject.Properties['SwitcherHealthModuleHash']
 $shExp=if($shProp){[string]$shProp.Value}else{''}
@@ -82,7 +82,8 @@ $shSt=[IO.File]::Open($shPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.File
 try{
     $sha=[Security.Cryptography.SHA256]::Create();try{$shAct=([BitConverter]::ToString($sha.ComputeHash($shSt))).Replace('-','')}finally{$sha.Dispose()}
     if($shAct -cne $shExp){throw ('Module seal differs: '+$shPath)}
-    . $shPath
+    $GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
+    . $shPath -MaintenanceTrustRoot $trustPath
 }finally{$shSt.Dispose()}
 foreach($mod in @(
     @{Name='GuardContext.ps1';Field='GuardContextModuleHash'},

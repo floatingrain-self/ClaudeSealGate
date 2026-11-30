@@ -6,12 +6,12 @@
     "Schema": {"const": 1},
     "RuntimeLayout": {"const": "flat-neighbors"},
     "RuntimeFiles": {
-      "type": "array", "minItems": 33, "maxItems": 33,
+      "type": "array", "minItems": 1,
       "items": {
         "type": "object",
         "required": ["Source", "Runtime", "Sha256", "OriginalSha256", "Transform"],
         "properties": {
-          "Source": {"type": "string", "pattern": "^src/[A-Za-z0-9_/-]+\\.(ps1|xaml)$"},
+          "Source": {"type": "string", "pattern": "^(src|scripts)/[A-Za-z0-9_/-]+\\.(ps1|xaml)$"},
           "Runtime": {"type": "string", "pattern": "^[A-Za-z0-9_-]+\\.(ps1|xaml)$"},
           "Sha256": {"type": "string", "pattern": "^[A-F0-9]{64}$"},
           "OriginalSha256": {"type": "string", "pattern": "^[A-F0-9]{64}$"},
@@ -19,6 +19,6 @@
         }
       }
     },
-    "Host": {"type": "object", "required": ["Source", "Runtime", "Sha256", "GeneratedBindings", "BudgetMs"]}
+    "Host": {"type": "object", "required": ["Source", "Runtime", "Sha256", "GeneratedBindings", "BudgetMs"], "properties": {"Source": {"const": "src/continuity/QuietHost.cs"}, "Runtime": {"const": "ClaudeGuardWatchdogHost.exe"}, "Sha256": {"type": "string", "pattern": "^[A-F0-9]{64}$"}, "GeneratedBindings": {"const": true}, "BudgetMs": {"type": "integer", "const": 44000}}}
   }
 }

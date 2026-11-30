@@ -8,9 +8,8 @@ $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.ex
 $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash}
 function Write-JsonNoBom([string]$Path,$Obj){[IO.File]::WriteAllText($Path,($Obj|ConvertTo-Json -Depth 12),(New-Object Text.UTF8Encoding($false)))}
@@ -28,10 +27,11 @@ function Run-PsChild([string[]]$ArgList){
     }finally{$p.Dispose()}
 }
 
-# --- AF-01 (B-1): Setup Step 6b loads ClaudeEntry.ps1 so effective rule check succeeds ---
-Check 'AF-01: Setup Step 6b dot-sources ClaudeEntry.ps1 and Test-ClaudeBoundaryEffectiveRule succeeds' {
-    $setupText=[IO.File]::ReadAllText((Join-Path $projRoot 'scripts\Setup.ps1'),[Text.Encoding]::UTF8)
-    Assert ($setupText -match "(?s)Write-Head '6b\. 创建边界防火墙规则'.*?Join-Path \`$roots\.CodeRoot 'ClaudeEntry\.ps1'") 'Setup.ps1 Step 6b missing ClaudeEntry.ps1 dot-source'
+# --- AF-01 (B-1): Setup Step 6b reuses verified setup modules and effective rule check succeeds ---
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-01: Setup Step 6b reuses setup modules and Test-ClaudeBoundaryEffectiveRule succeeds' {
+    $setupText=[IO.File]::ReadAllText((Join-Path $projRoot 'scripts\Setup.Legacy.ps1'),[Text.Encoding]::UTF8)
+    Assert ($setupText -match "(?s)Write-Head '6b\. 创建边界防火墙规则'.*?Ensure-ClaudeUpgradeRules") 'Setup.Legacy.ps1 Step 6b missing canonical rule creation'
+    Assert ($setupText -notmatch "(?s)Write-Head '6b\. 创建边界防火墙规则'.*?Join-Path \`$roots\.CodeRoot 'ClaudeEntry\.ps1'") 'Setup.Legacy.ps1 Step 6b still reloads unverified production modules'
 
     $ruleObj=[pscustomobject]@{Name='CVGS-12345678-001';PrimaryStatus='OK';EnforcementStatus=@('Enforced');Owner=$null;RemoteDynamicKeywordAddresses=$null}
     $scopeObj=[pscustomobject]@{Enabled='True';Direction='Outbound';Action='Block';Profile='Any';Program='C:\test\claude.exe';Protocol='Any';LocalPort='Any';RemotePort='Any';LocalAddress=@('Any');RemoteAddress=@('0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff');InterfaceType='Any';InterfaceAlias=@('Any');Service='Any';Package='Any';Authentication='NotRequired';LocalUser='Any';RemoteUser='Any';RemoteMachine='Any'}
@@ -40,6 +40,7 @@ Check 'AF-01: Setup Step 6b dot-sources ClaudeEntry.ps1 and Test-ClaudeBoundaryE
         param($src,$r,$s)
         . (Join-Path $src 'GuardAdmission.ps1')
         . (Join-Path $src 'GuardEnrollment.ps1')
+        . (Join-Path $src 'GuardBoundaryQuery.ps1')
         . (Join-Path $src 'GuardBoundary.ps1')
         . (Join-Path $src 'SwitcherHealth.ps1')
         . (Join-Path $src 'ClaudeEntry.ps1')
@@ -52,7 +53,7 @@ Check 'AF-01: Setup Step 6b dot-sources ClaudeEntry.ps1 and Test-ClaudeBoundaryE
 }
 
 # --- AF-02 (B-2 / MINOR-3 / NIT-2): Script.js.example & Setup Test-ClashManagedScript align with ClashProxy/ClashService ---
-Check 'AF-02: Script.js.example satisfies rule-mode process pin, strict mode, exact group filtering, and Setup mode/comment checks' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-02: Script.js.example satisfies rule-mode process pin, strict mode, exact group filtering, and Setup mode/comment checks' {
     $exPath=Join-Path $projRoot 'config\examples\Script.js.example'
     $exText=[IO.File]::ReadAllText($exPath,[Text.Encoding]::UTF8)
     Assert ($exText -match 'find-process-mode' -and $exText -match 'strict' -and $exText -match 'PROCESS-NAME,claude\.exe,' -and $exText -match 'Array\.isArray') 'Script.js.example missing rule-mode or array-equality requirements'
@@ -132,7 +133,7 @@ console.log('NODE_JS_OK');
     Assert ($spec.Valid -and $spec.RuleProcessPinValid -and $pol) ('ClashProxy rejected Script.js.example YAML shape: '+$spec.Code)
 
     $setupTok=$null;$setupErr=$null
-    $setupAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $projRoot 'scripts\Setup.ps1'),[ref]$setupTok,[ref]$setupErr)
+    $setupAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $projRoot 'scripts\Setup.Legacy.ps1'),[ref]$setupTok,[ref]$setupErr)
     foreach($fnName in @('Remove-SetupYamlComment','Unquote-SetupYamlScalar','Remove-SetupJsComments','Get-ClashMode','Test-ClashManagedScript','Get-ClashScriptConstant')){
         $fn=$setupAst.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq $fnName},$true)|Select-Object -First 1
         Assert ($null -ne $fn) ($fnName+' not found in Setup.ps1')
@@ -233,8 +234,8 @@ function main(config, profileName){
 }
 
 # --- AF-03 (B-3 / MAJOR-1): Setup dynamic Authenticode publisher RDN validation ---
-Check 'AF-03: Setup validates Authenticode publisher strictly via RDN parsing against spoofing, injection, and case variants' {
-    $setupPath=Join-Path $projRoot 'scripts\Setup.ps1'
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-03: Setup validates Authenticode publisher strictly via RDN parsing against spoofing, injection, and case variants' {
+    $setupPath=Join-Path $projRoot 'scripts\Setup.Legacy.ps1'
     $setupRaw=[IO.File]::ReadAllText($setupPath,[Text.Encoding]::UTF8)
     Assert ($setupRaw -notmatch 'OU=Firefox Engineering Operations') 'Setup.ps1 still hardcodes legacy OU=Firefox Engineering Operations'
     $tok=$null;$err=$null
@@ -309,7 +310,7 @@ Check 'AF-03: Setup validates Authenticode publisher strictly via RDN parsing ag
 }
 
 # --- AF-04 (M-1 / MINOR-2): ClashService runtime status credential caching, rotation, error clearing, and empty/absent secret ---
-Check 'AF-04: Get-ClaudeServiceRuntimeStatus caches, rotates, clears on failure, handles empty/no secret, and never leaks it' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-04: Get-ClaudeServiceRuntimeStatus caches, rotates, clears on failure, handles empty/no secret, and never leaks it' {
     . (Join-Path $Source 'ClashProxy.ps1')
     . (Join-Path $Source 'ClashService.ps1')
     $d04=New-IsoDir 'af04'
@@ -493,7 +494,7 @@ Check 'AF-04: Get-ClaudeServiceRuntimeStatus caches, rotates, clears on failure,
 }
 
 # --- AF-05 (M-2): GuardContext ignores crafted external ..\config\seal-manifest.json ---
-Check 'AF-05: GuardContext strict rejects module in StateRoot even with crafted ..\config\seal-manifest.json' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-05: GuardContext strict rejects module in StateRoot even with crafted ..\config\seal-manifest.json' {
     $iso=New-IsoDir 'af05'
     $instCode=Join-Path $iso 'inst\code'
     $extCfg=Join-Path $iso 'config'
@@ -508,7 +509,7 @@ Check 'AF-05: GuardContext strict rejects module in StateRoot even with crafted 
 }
 
 # --- AF-06 (MINOR-1 & MINOR-2): Drive-root normalization and Windows argv backslash quoting ---
-Check 'AF-06: GuardContinuity, DashboardPaths, SwitcherUI, DashboardPanelProbe, and QuietHost.cs handle drive roots cleanly' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-06: GuardContinuity, DashboardPaths, SwitcherUI, DashboardPanelProbe, and QuietHost.cs handle drive roots cleanly' {
     . (Join-Path $Source 'GuardContinuity.ps1')
     . (Join-Path $Source 'DashboardPaths.ps1')
     Assert ((Format-ClaudeContinuityRoot 'D:\') -ceq 'D:\') 'Format-ClaudeContinuityRoot altered D:\'
@@ -650,7 +651,7 @@ public static class CGAuditArgvTest {
 }
 
 # --- AF-07 (MINOR-3..6 / NIT-3): Behavioral tests for Update snapshot arg, theme pinning/hardlink block, Firefox empty store, claude-switch ---
-Check 'AF-07: Minor security & usability fixes hold behaviorally under adversarial inputs' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'AF-07: Minor security & usability fixes hold behaviorally under adversarial inputs' {
     # MINOR-3 (behavioral): Update-GuardProtection Apply passes $plan.Snapshot to Get-ClaudeUpgradeProtectedRoots
     $dUpd=New-IsoDir 'af07-upd'
     $pkgRoot=New-IsoDir 'af07-upd\pkg'; $pkgApp=New-IsoDir 'af07-upd\pkg\app'
@@ -678,7 +679,7 @@ Check 'AF-07: Minor security & usability fixes hold behaviorally under adversari
         $roots=@(); $protectedNames=@('claude.exe','firefox.exe')
         $snap=[pscustomobject]@{Programs=@([pscustomobject]@{Role='CLI';Path=$snapExe;FinalPath=$snapExe})}
         function Read-ClaudeUpgradeReviewedPlan($p,$sha){ [pscustomobject]@{Generation=('a'*32);Snapshot=$snap} }
-        function Test-ClaudeUpgradePlanCurrent($b,$pl,$s,[string]$TrustRoot=''){ $true }
+        function Test-ClaudeTrustPlanCurrent($b,$pl,$s){ $true }
         function Get-ClaudeAdmissionGenerationStatus($b,$s){ [pscustomobject]@{Manifest=[pscustomobject]@{PackageRoot=$pRoot};Firefox=[pscustomobject]@{Rules=@()};Policy=$policy} }
         function New-ClaudeUpgradeManifests($m,$f,$sn,$pol,$g){ [pscustomobject]@{Claude=[pscustomobject]@{PackageRoot=$pRoot};Firefox=[pscustomobject]@{Rules=@();ProgramHashes=@()}} }
         function Get-CimInstance{ param([string]$ClassName,[string]$ErrorAction) @([pscustomobject]@{Name='claude-helper.exe';ExecutablePath=$snapExe}) }
@@ -737,9 +738,7 @@ Check 'AF-07: Minor security & usability fixes hold behaviorally under adversari
     $fxDist=Join-Path $fxRoot 'distribution'; New-Item -ItemType Directory -Path $fxDist -Force|Out-Null
     $fxExe=Join-Path $fxRoot 'firefox.exe'; [IO.File]::WriteAllBytes($fxExe,[byte[]](0x4D,0x5A,0x90,0x00))
     $fxPolJson=Join-Path $fxDist 'policies.json'; [IO.File]::WriteAllText($fxPolJson,'{"policies":{"DisableTelemetry":true}}',(New-Object Text.UTF8Encoding($false)))
-    foreach($n in @('Start-ClaudeFirefox.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $dFx -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $dFx -Force
     [IO.File]::WriteAllText((Join-Path $dFx 'SwitcherHealth.ps1'),@'
 function Open-ClaudeSealedModuleStream([string]$LiteralPath,[string]$ExpectedHash,[switch]$CaseSensitiveHash){
     if([string]::IsNullOrWhiteSpace($ExpectedHash) -or $ExpectedHash -cnotmatch '^[A-F0-9]{64}$'){throw 'Module source seal missing'}
@@ -751,7 +750,7 @@ function Enter-ClaudeAdmissionLock([string]$StateRoot){ [pscustomobject]@{} | Ad
 function Invoke-ClaudeAdmissionCheck($Base,[string]$Op){ @{Healthy=$true;Reason=''} }
 function Get-GuardStatus($Base){ @{code='ok';detail='ok'} }
 '@,(New-Object Text.UTF8Encoding($false)))
-    [IO.File]::WriteAllText((Join-Path $dFx 'GuardBoundary.ps1'),@'
+    [IO.File]::WriteAllText((Join-Path $dFx 'GuardBoundaryQuery.ps1'),@'
 function Get-ClaudeBoundaryRuleStates($Rules){ @(@{Rule=[pscustomobject]@{Name='R1'};Scope=[pscustomobject]@{RemoteAddress=@('0.0.0.0/0')}}) }
 function Test-ClaudeBoundaryEffectiveRule($Rule,$Scope,$Program,$States){ $true }
 '@,(New-Object Text.UTF8Encoding($false)))
@@ -773,6 +772,7 @@ function Get-ClaudeFirefoxProxyStatus($Settings,[string]$TrustRoot='',[string]$S
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $dFx 'SwitcherHealth.ps1'))
         ClaudeEntryModuleHash=(Get-Sha (Join-Path $dFx 'ClaudeEntry.ps1'))
         BoundaryModuleHash=(Get-Sha (Join-Path $dFx 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Get-Sha (Join-Path $dFx 'GuardBoundaryQuery.ps1'))
         AdmissionPolicyHash=(Get-Sha $admPolPath)
         FirefoxProxyModuleHash=$fxModHash
     })
@@ -836,7 +836,4 @@ try{
     }finally{$psSw.Dispose()}
 }
 
-$result=[pscustomobject]@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

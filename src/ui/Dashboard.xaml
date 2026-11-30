@@ -1,87 +1,122 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Claude 守卫" Width="1240" Height="860" MinWidth="900" MinHeight="620" WindowStartupLocation="CenterScreen"
+        Title="Claude 守卫" Width="1240" Height="860" MinWidth="860" MinHeight="600" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-        FontFamily="Noto Sans SC, Microsoft YaHei UI, Segoe UI Variable Text, Segoe UI" FontSize="13"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Noto Sans SC, Microsoft YaHei UI" FontSize="13"
+        Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" RenderOptions.ClearTypeHint="Enabled">
  <Window.Resources>
-  <!-- 字体资源 -->
+  <!-- 字体与动态字重 Token（启动时按是否安装 Noto Sans SC 自动校准，避免 600 跳变 700 粗钝） -->
+  <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI, Noto Sans SC, Microsoft YaHei UI</FontFamily>
+  <FontFamily x:Key="BodyFont">Segoe UI Variable Text, Segoe UI, Noto Sans SC, Microsoft YaHei UI</FontFamily>
   <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Noto Sans SC, Microsoft YaHei UI</FontFamily>
+  <FontWeight x:Key="UiHeadingWeight">Medium</FontWeight>
+  <FontWeight x:Key="UiEmphasisWeight">Medium</FontWeight>
 
-  <!-- Google Material 3 浅色默认色板 (运行时可通过 Apply-Theme 切换 Light / Dark) -->
+  <!-- Google Material 3 (GM3) 浅色默认色板（运行时由 Apply-Theme 冻结切换 Light / Dark） -->
   <SolidColorBrush x:Key="CanvasBrush" Color="#F8F9FA"/>
   <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="SurfaceCardHoverBrush" Color="#FAFBFC"/>
-  <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#F1F3F4"/>
-  <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#E8EAED"/>
-  <SolidColorBrush x:Key="SurfacePressedBrush" Color="#DDE1E6"/>
-  <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#EDF3FE"/>
-  <SolidColorBrush x:Key="SurfaceRecessedBrush" Color="#F8F9FA"/>
+  <SolidColorBrush x:Key="SurfaceTonalBrush" Color="#F0F4F9"/>
+  <SolidColorBrush x:Key="SurfaceCardHoverBrush" Color="#FAFCFF"/>
+  <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#EEF2F7"/>
+  <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#E8EDF5"/>
+  <SolidColorBrush x:Key="SurfacePressedBrush" Color="#DCE4F0"/>
+  <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#EDF4FF"/>
+  <SolidColorBrush x:Key="SurfaceRecessedBrush" Color="#F4F6FA"/>
 
-  <SolidColorBrush x:Key="BorderBrush" Color="#E0E3E7"/>
-  <SolidColorBrush x:Key="BorderHoverBrush" Color="#BDC1C6"/>
-  <SolidColorBrush x:Key="DividerBrush" Color="#E8EAED"/>
-  <SolidColorBrush x:Key="PillBorderBrush" Color="#DADCE0"/>
+  <SolidColorBrush x:Key="StateLayerBrush" Color="#1F1F1F"/>
+  <SolidColorBrush x:Key="PrimaryStateLayerBrush" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="FocusRingBrush" Color="#0B57D0"/>
 
-  <SolidColorBrush x:Key="ThumbBrush" Color="#DADCE0"/>
-  <SolidColorBrush x:Key="ThumbHoverBrush" Color="#BDC1C6"/>
-  <SolidColorBrush x:Key="ThumbDragBrush" Color="#9AA0A6"/>
+  <SolidColorBrush x:Key="BorderBrush" Color="#E3E6EC"/>
+  <SolidColorBrush x:Key="BorderHoverBrush" Color="#C2CAD6"/>
+  <SolidColorBrush x:Key="DividerBrush" Color="#E7EAF0"/>
+  <SolidColorBrush x:Key="PillBorderBrush" Color="#D6DCE5"/>
+
+  <SolidColorBrush x:Key="ThumbBrush" Color="#D2D6DC"/>
+  <SolidColorBrush x:Key="ThumbHoverBrush" Color="#B0B7C0"/>
+  <SolidColorBrush x:Key="ThumbDragBrush" Color="#8E96A0"/>
   <SolidColorBrush x:Key="CheckBoxBgBrush" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#80868B"/>
+  <SolidColorBrush x:Key="CheckBoxBorderBrush" Color="#747775"/>
 
   <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1F1F1F"/>
   <SolidColorBrush x:Key="TextSecondaryBrush" Color="#444746"/>
   <SolidColorBrush x:Key="MutedBrush" Color="#5F6368"/>
-  <SolidColorBrush x:Key="SubtleBrush" Color="#747775"/>
+  <SolidColorBrush x:Key="SubtleBrush" Color="#6E7379"/>
 
-  <SolidColorBrush x:Key="AccentBrush" Color="#1A73E8"/>
-  <SolidColorBrush x:Key="AccentHoverBrush" Color="#1765CC"/>
-  <SolidColorBrush x:Key="AccentPressedBrush" Color="#1557B0"/>
-  <SolidColorBrush x:Key="AccentSoftBrush" Color="#1A73E8"/>
-  <SolidColorBrush x:Key="AccentBgBrush" Color="#E8F0FE"/>
-  <SolidColorBrush x:Key="AccentBorderBrush" Color="#D2E3FC"/>
-  <SolidColorBrush x:Key="PrimaryBorderBrush" Color="#1A73E8"/>
+  <SolidColorBrush x:Key="AccentBrush" Color="#0B57D0"/>
+  <SolidColorBrush x:Key="AccentHoverBrush" Color="#0842A0"/>
+  <SolidColorBrush x:Key="AccentPressedBrush" Color="#06327A"/>
+  <SolidColorBrush x:Key="PrimaryForegroundBrush" Color="#FFFFFF"/>
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="#0B57D0"/>
+  <SolidColorBrush x:Key="AccentBgBrush" Color="#D3E3FD"/>
+  <SolidColorBrush x:Key="AccentOnContainerBrush" Color="#041E49"/>
+  <SolidColorBrush x:Key="AccentBorderBrush" Color="#B8D2FA"/>
+  <SolidColorBrush x:Key="PrimaryBorderBrush" Color="#0B57D0"/>
+  <SolidColorBrush x:Key="TonalHoverBgBrush" Color="#C2D7FC"/>
+  <SolidColorBrush x:Key="TonalPressedBgBrush" Color="#AEC9FA"/>
 
-  <SolidColorBrush x:Key="SecondaryBgBrush" Color="#F1F3F4"/>
-  <SolidColorBrush x:Key="SecondaryBorderBrush" Color="#DADCE0"/>
-  <SolidColorBrush x:Key="SecondaryHoverBgBrush" Color="#E8EAED"/>
-  <SolidColorBrush x:Key="SecondaryHoverBorderBrush" Color="#BDC1C6"/>
-  <SolidColorBrush x:Key="SecondaryPressedBgBrush" Color="#DDE1E6"/>
-  <SolidColorBrush x:Key="GhostHoverBgBrush" Color="#F1F3F4"/>
-  <SolidColorBrush x:Key="GhostPressedBgBrush" Color="#E8EAED"/>
+  <SolidColorBrush x:Key="SecondaryBgBrush" Color="#F0F4F9"/>
+  <SolidColorBrush x:Key="SecondaryBorderBrush" Color="#D6DCE5"/>
+  <SolidColorBrush x:Key="SecondaryHoverBgBrush" Color="#E4ECF7"/>
+  <SolidColorBrush x:Key="SecondaryHoverBorderBrush" Color="#BCC6D4"/>
+  <SolidColorBrush x:Key="SecondaryPressedBgBrush" Color="#D7E2F2"/>
+  <SolidColorBrush x:Key="GhostHoverBgBrush" Color="#EEF2F7"/>
+  <SolidColorBrush x:Key="GhostPressedBgBrush" Color="#E2E8F0"/>
 
-  <SolidColorBrush x:Key="DangerBgBrush" Color="#D93025"/>
-  <SolidColorBrush x:Key="DangerHoverBgBrush" Color="#C5221F"/>
-  <SolidColorBrush x:Key="DangerPressedBgBrush" Color="#A50E0E"/>
-  <SolidColorBrush x:Key="DangerBorderBrush" Color="#D93025"/>
+  <SolidColorBrush x:Key="DangerBgBrush" Color="#B3261E"/>
+  <SolidColorBrush x:Key="DangerHoverBgBrush" Color="#9B1E17"/>
+  <SolidColorBrush x:Key="DangerPressedBgBrush" Color="#801812"/>
+  <SolidColorBrush x:Key="DangerBorderBrush" Color="#B3261E"/>
+  <SolidColorBrush x:Key="DangerForegroundBrush" Color="#FFFFFF"/>
 
-  <SolidColorBrush x:Key="PassBrush" Color="#137333"/>
+  <SolidColorBrush x:Key="PassBrush" Color="#146C2E"/>
   <SolidColorBrush x:Key="PassBgBrush" Color="#E6F4EA"/>
-  <SolidColorBrush x:Key="PassBorderBrush" Color="#CEEAD6"/>
+  <SolidColorBrush x:Key="PassBorderBrush" Color="#C4E5CE"/>
 
-  <SolidColorBrush x:Key="WarnBrush" Color="#B06000"/>
+  <SolidColorBrush x:Key="WarnBrush" Color="#9A5B00"/>
   <SolidColorBrush x:Key="WarnBgBrush" Color="#FEF7E0"/>
-  <SolidColorBrush x:Key="WarnBorderBrush" Color="#FEEFC3"/>
+  <SolidColorBrush x:Key="WarnBorderBrush" Color="#FBE4A4"/>
 
-  <SolidColorBrush x:Key="FailBrush" Color="#C5221F"/>
+  <SolidColorBrush x:Key="FailBrush" Color="#B3261E"/>
   <SolidColorBrush x:Key="FailBgBrush" Color="#FCE8E6"/>
-  <SolidColorBrush x:Key="FailBorderBrush" Color="#FAD2CF"/>
+  <SolidColorBrush x:Key="FailBorderBrush" Color="#F6C7C2"/>
 
-  <SolidColorBrush x:Key="InfoBrush" Color="#1967D2"/>
+  <SolidColorBrush x:Key="InfoBrush" Color="#0B57D0"/>
   <SolidColorBrush x:Key="InfoBgBrush" Color="#E8F0FE"/>
-  <SolidColorBrush x:Key="InfoBorderBrush" Color="#D2E3FC"/>
+  <SolidColorBrush x:Key="InfoBorderBrush" Color="#C7DCFC"/>
 
-  <SolidColorBrush x:Key="ProgressTrackBrush" Color="#E8EAED"/>
+  <SolidColorBrush x:Key="ProgressTrackBrush" Color="#E3E8F0"/>
   <LinearGradientBrush x:Key="ProgressIndicatorBrush" StartPoint="0,0" EndPoint="1,0">
-   <GradientStop Color="#1A73E8" Offset="0"/>
+   <GradientStop Color="#0B57D0" Offset="0"/>
    <GradientStop Color="#4285F4" Offset="1"/>
   </LinearGradientBrush>
 
-  <!-- 细窄滚动条 -->
+  <!-- 键盘焦点环（鼠标点击不显示，仅键盘导航显现） -->
+  <Style x:Key="RoundedFocusVisual">
+   <Setter Property="Control.Template">
+    <Setter.Value>
+     <ControlTemplate>
+      <Border Margin="-2" CornerRadius="10" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="1.8" SnapsToDevicePixels="True"/>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="PillFocusVisual">
+   <Setter Property="Control.Template">
+    <Setter.Value>
+     <ControlTemplate>
+      <Border Margin="-2" CornerRadius="20" BorderBrush="{DynamicResource FocusRingBrush}" BorderThickness="1.8" SnapsToDevicePixels="True"/>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <!-- 极细滚动条 -->
   <Style TargetType="ScrollBar">
    <Setter Property="MinWidth" Value="0"/>
    <Setter Property="MinHeight" Value="0"/>
-   <Setter Property="Width" Value="7"/>
+   <Setter Property="Width" Value="6"/>
    <Setter Property="Background" Value="Transparent"/>
    <Setter Property="Template">
     <Setter.Value>
@@ -111,7 +146,7 @@
    <Style.Triggers>
     <Trigger Property="Orientation" Value="Horizontal">
      <Setter Property="Width" Value="Auto"/>
-     <Setter Property="Height" Value="7"/>
+     <Setter Property="Height" Value="6"/>
      <Setter Property="Template">
       <Setter.Value>
        <ControlTemplate TargetType="ScrollBar">
@@ -140,29 +175,34 @@
    </Style.Triggers>
   </Style>
 
-  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+   <Setter Property="Typography.NumeralStyle" Value="Lining"/>
+  </Style>
 
-  <!-- 复选框 -->
+  <!-- GM3 复选框 -->
   <Style TargetType="CheckBox">
    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+   <Setter Property="FontSize" Value="13"/>
    <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource RoundedFocusVisual}"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="CheckBox">
       <Grid Background="Transparent">
        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-       <Border x:Name="Box" Width="16" Height="16" CornerRadius="4" Background="{DynamicResource CheckBoxBgBrush}" BorderBrush="{DynamicResource CheckBoxBorderBrush}" BorderThickness="1.4" Margin="0,1,8,1" VerticalAlignment="Center">
+       <Border x:Name="Box" Width="17" Height="17" CornerRadius="4" Background="{DynamicResource CheckBoxBgBrush}" BorderBrush="{DynamicResource CheckBoxBorderBrush}" BorderThickness="1.5" Margin="0,1,8,1" VerticalAlignment="Center">
         <Grid Width="13" Height="13">
-         <Path x:Name="CheckMark" Data="M 2.2,6.8 L 5.2,9.8 L 10.8,3.6" Stroke="#FFFFFF" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
+         <Path x:Name="CheckMark" Data="M 2.0,6.8 L 5.2,10.0 L 11.0,3.4" Stroke="{DynamicResource PrimaryForegroundBrush}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
         </Grid>
        </Border>
        <ContentPresenter Grid.Column="1" VerticalAlignment="Center" RecognizesAccessKey="True"/>
       </Grid>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBgBrush}"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Box" Property="Background" Value="{DynamicResource SurfaceTonalBrush}"/></Trigger>
        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="CheckMark" Property="Visibility" Value="Visible"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -176,19 +216,19 @@
     <Setter.Value>
      <ControlTemplate TargetType="Expander">
       <StackPanel>
-       <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Cursor="Hand" FocusVisualStyle="{x:Null}">
+       <ToggleButton IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" Cursor="Hand" FocusVisualStyle="{StaticResource RoundedFocusVisual}">
         <ToggleButton.Template>
          <ControlTemplate TargetType="ToggleButton">
-          <Border x:Name="ExpHdr" Background="Transparent" CornerRadius="8" Padding="4,7">
+          <Border x:Name="ExpHdr" Background="Transparent" CornerRadius="8" Padding="6,7">
            <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Path x:Name="Chevron" Data="M 1,1.5 L 5,5.5 L 9,1.5" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,1,8,0"/>
-            <ContentPresenter Grid.Column="1" Content="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}" VerticalAlignment="Center"/>
+            <ContentPresenter Grid.Column="1" Content="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}" TextElement.Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
            </Grid>
           </Border>
           <ControlTemplate.Triggers>
-           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ExpHdr" Property="Background" Value="{DynamicResource SurfaceElevatedBrush}"/><Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource TextPrimaryBrush}"/></Trigger>
-           <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="Data" Value="M 1,5.5 L 5,1.5 L 9,5.5"/><Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource AccentBrush}"/></Trigger>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ExpHdr" Property="Background" Value="{DynamicResource SurfaceTonalBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/><Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource TextPrimaryBrush}"/></Trigger>
+           <Trigger Property="IsChecked" Value="True"><Setter TargetName="Chevron" Property="Data" Value="M 1,5.5 L 5,1.5 L 9,5.5"/><Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/><Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource AccentBrush}"/></Trigger>
           </ControlTemplate.Triggers>
          </ControlTemplate>
         </ToggleButton.Template>
@@ -203,19 +243,19 @@
    </Setter>
   </Style>
 
-  <!-- 圆角进度条 -->
+  <!-- 细长圆角进度条（仅检测进行中显现） -->
   <Style TargetType="ProgressBar">
-   <Setter Property="Height" Value="4"/>
+   <Setter Property="Height" Value="3"/>
    <Setter Property="Background" Value="{DynamicResource ProgressTrackBrush}"/>
    <Setter Property="BorderThickness" Value="0"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="ProgressBar">
       <Grid x:Name="TemplateRoot" SnapsToDevicePixels="True">
-       <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
-       <Border x:Name="PART_Track" CornerRadius="2"/>
+       <Border Background="{TemplateBinding Background}" CornerRadius="1.5"/>
+       <Border x:Name="PART_Track" CornerRadius="1.5"/>
        <Grid x:Name="PART_Indicator" HorizontalAlignment="Left" ClipToBounds="True">
-        <Border CornerRadius="2" Background="{DynamicResource ProgressIndicatorBrush}"/>
+        <Border CornerRadius="1.5" Background="{DynamicResource ProgressIndicatorBrush}"/>
        </Grid>
       </Grid>
      </ControlTemplate>
@@ -223,178 +263,256 @@
    </Setter>
   </Style>
 
-  <!-- Google Material 3 按钮样式系统 -->
+  <!-- Google Material 3 按钮体系：带安全 State-Layer Opacity 过渡（零冻结画刷冲突，零重排） -->
   <Style TargetType="Button">
    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
    <Setter Property="Background" Value="{DynamicResource SecondaryBgBrush}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBorderBrush}"/>
-   <Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="Padding" Value="14,7"/>
-   <Setter Property="FontSize" Value="12.5"/>
-   <Setter Property="FontWeight" Value="Medium"/>
-   <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="Button">
-      <Border x:Name="ButtonFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9" Padding="{TemplateBinding Padding}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="ButtonFrame" Property="Background" Value="{DynamicResource SecondaryHoverBgBrush}"/><Setter TargetName="ButtonFrame" Property="BorderBrush" Value="{DynamicResource SecondaryHoverBorderBrush}"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="ButtonFrame" Property="Background" Value="{DynamicResource SecondaryPressedBgBrush}"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ButtonFrame" Property="Opacity" Value="0.42"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
-
-  <Style x:Key="PillButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="BorderBrush" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
    <Setter Property="Padding" Value="16,8"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource PillFocusVisual}"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
-      <Border x:Name="PillFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18" Padding="{TemplateBinding Padding}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
+      <Grid>
+       <Border x:Name="ButtonFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18"/>
+       <Border x:Name="StateLayer" Background="{DynamicResource StateLayerBrush}" Opacity="0" CornerRadius="18" IsHitTestVisible="False"/>
+       <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="PillFrame" Property="Background" Value="{DynamicResource SecondaryHoverBgBrush}"/><Setter TargetName="PillFrame" Property="BorderBrush" Value="{DynamicResource SecondaryHoverBorderBrush}"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="PillFrame" Property="Background" Value="{DynamicResource SecondaryPressedBgBrush}"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PillFrame" Property="Opacity" Value="0.42"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0.07" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="StateLayer" Property="Opacity" Value="0.13"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.38"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
   </Style>
 
+  <!-- M3 Filled Primary（每屏最多 1 个主操作） -->
   <Style x:Key="PrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderBrush}"/>
-   <Setter Property="Foreground" Value="#FFFFFF"/>
-   <Setter Property="FontWeight" Value="Medium"/>
-   <Setter Property="Padding" Value="18,8"/>
+   <Setter Property="Foreground" Value="{DynamicResource PrimaryForegroundBrush}"/>
+   <Setter Property="Padding" Value="20,8"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
-      <Border x:Name="PrimaryFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18" Padding="{TemplateBinding Padding}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
+      <Grid>
+       <Border x:Name="PrimaryFrame" Background="{TemplateBinding Background}" CornerRadius="18"/>
+       <Border x:Name="StateLayer" Background="{DynamicResource PrimaryStateLayerBrush}" Opacity="0" CornerRadius="18" IsHitTestVisible="False"/>
+       <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="PrimaryFrame" Property="Background" Value="{DynamicResource AccentHoverBrush}"/><Setter TargetName="PrimaryFrame" Property="BorderBrush" Value="{DynamicResource AccentHoverBrush}"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="PrimaryFrame" Property="Background" Value="{DynamicResource AccentPressedBrush}"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PrimaryFrame" Property="Opacity" Value="0.38"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="StateLayer" Property="Opacity" Value="0.16"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.38"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
+  </Style>
+
+  <!-- M3 Filled Tonal（重要次操作、抽屉操作） -->
+  <Style x:Key="TonalButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{DynamicResource AccentBgBrush}"/>
+   <Setter Property="Foreground" Value="{DynamicResource AccentOnContainerBrush}"/>
+   <Setter Property="Padding" Value="18,8"/>
+  </Style>
+
+  <!-- M3 Outlined / Pill 次要按钮 -->
+  <Style x:Key="PillButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{DynamicResource SurfaceTonalBrush}"/>
+   <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+   <Setter Property="Padding" Value="16,7"/>
   </Style>
 
   <Style x:Key="GhostButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
    <Setter Property="Background" Value="Transparent"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-   <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-   <Setter Property="Padding" Value="14,8"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="Button">
-      <Border x:Name="GhostFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18" Padding="{TemplateBinding Padding}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="GhostFrame" Property="Background" Value="{DynamicResource GhostHoverBgBrush}"/><Setter TargetName="GhostFrame" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="GhostFrame" Property="Background" Value="{DynamicResource GhostPressedBgBrush}"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="GhostFrame" Property="Opacity" Value="0.4"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
-
-  <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="{DynamicResource DangerBgBrush}"/>
-   <Setter Property="BorderBrush" Value="{DynamicResource DangerBorderBrush}"/>
-   <Setter Property="Foreground" Value="#FFFFFF"/>
-   <Setter Property="FontWeight" Value="Medium"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="Button">
-      <Border x:Name="DangerFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" Padding="{TemplateBinding Padding}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="DangerFrame" Property="Background" Value="{DynamicResource DangerHoverBgBrush}"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="DangerFrame" Property="Background" Value="{DynamicResource DangerPressedBgBrush}"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="DangerFrame" Property="Opacity" Value="0.38"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
-
-  <Style x:Key="CardActionButtonStyle" TargetType="Button">
-   <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
    <Setter Property="BorderBrush" Value="{DynamicResource PillBorderBrush}"/>
    <Setter Property="BorderThickness" Value="1"/>
-   <Setter Property="FontSize" Value="11.5"/>
-   <Setter Property="FontWeight" Value="Medium"/>
-   <Setter Property="Padding" Value="10,4"/>
-   <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+   <Setter Property="Padding" Value="15,7"/>
+  </Style>
+
+  <!-- M3 Text 轻量无边框按钮 -->
+  <Style x:Key="TextButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Foreground" Value="{DynamicResource AccentSoftBrush}"/>
+   <Setter Property="Padding" Value="12,7"/>
+  </Style>
+
+  <!-- M3 圆形图标按钮（主题切换） -->
+  <Style x:Key="IconButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Width" Value="36"/>
+   <Setter Property="Height" Value="36"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
-      <Border x:Name="CardBtnFrame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+      <Grid>
+       <Border x:Name="IconBg" Background="{TemplateBinding Background}" CornerRadius="18"/>
+       <Border x:Name="StateLayer" Background="{DynamicResource StateLayerBrush}" Opacity="0" CornerRadius="18" IsHitTestVisible="False"/>
        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
+      </Grid>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CardBtnFrame" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/><Setter TargetName="CardBtnFrame" Property="Opacity" Value="0.88"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="CardBtnFrame" Property="Opacity" Value="0.72"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="CardBtnFrame" Property="Opacity" Value="0.38"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0.08" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="StateLayer" Property="Opacity" Value="0.14"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.38"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
   </Style>
 
-  <!-- 页签样式 -->
+  <!-- M3 危险操作按钮 -->
+  <Style x:Key="DangerButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{DynamicResource DangerBgBrush}"/>
+   <Setter Property="Foreground" Value="{DynamicResource DangerForegroundBrush}"/>
+   <Setter Property="Padding" Value="16,7"/>
+  </Style>
+
+  <!-- 卡片内轻量化操作按钮（无框极简态，异常时柔和提示底色） -->
+  <Style x:Key="CardActionButtonStyle" TargetType="Button">
+   <Setter Property="Foreground" Value="{DynamicResource AccentSoftBrush}"/>
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
+   <Setter Property="Padding" Value="10,4"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource PillFocusVisual}"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Grid>
+       <Border x:Name="CardBtnFrame" Background="{TemplateBinding Background}" CornerRadius="12"/>
+       <Border x:Name="StateLayer" Background="{DynamicResource StateLayerBrush}" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
+       <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0.08" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="StateLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="StateLayer" Property="Opacity" Value="0.14"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.38"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <!-- M3 Primary Tabs（带圆角短胶囊激活指示条） -->
   <Style TargetType="TabItem">
    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-   <Setter Property="FontSize" Value="13.5"/>
-   <Setter Property="FontWeight" Value="Medium"/>
-   <Setter Property="Padding" Value="16,10"/>
+   <Setter Property="FontSize" Value="14"/>
+   <Setter Property="FontWeight" Value="{DynamicResource UiEmphasisWeight}"/>
+   <Setter Property="Padding" Value="16,9,16,10"/>
    <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource RoundedFocusVisual}"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="TabItem">
-      <Border x:Name="TabBorder" BorderThickness="0,0,0,2.5" BorderBrush="Transparent" Padding="{TemplateBinding Padding}" Margin="0,0,6,0">
-       <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
-      </Border>
+      <Grid Margin="0,0,6,0" Background="Transparent">
+       <Border x:Name="HoverBg" Background="{DynamicResource StateLayerBrush}" Opacity="0" CornerRadius="8,8,0,0" IsHitTestVisible="False"/>
+       <ContentPresenter ContentSource="Header" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       <Border x:Name="Indicator" Height="3" CornerRadius="1.5,1.5,0,0" Background="{DynamicResource AccentBrush}" VerticalAlignment="Bottom" Margin="14,0" Visibility="Collapsed"/>
+      </Grid>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/><Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
-       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverBg" Storyboard.TargetProperty="Opacity" To="0.05" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverBg" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter TargetName="Indicator" Property="Visibility" Value="Visible"/>
+       </Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
    </Setter>
   </Style>
 
-  <!-- 卡片容器样式 -->
-  <Style TargetType="ListBoxItem">
+  <!-- 检测卡片显式样式（不污染其他 ListBox） -->
+  <Style x:Key="CheckCardItemStyle" TargetType="ListBoxItem">
    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
    <Setter Property="Padding" Value="0"/>
    <Setter Property="Margin" Value="0,0,12,12"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource RoundedFocusVisual}"/>
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="ListBoxItem">
-      <Border x:Name="Card" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="15,13">
-       <ContentPresenter/>
-      </Border>
+      <Grid>
+       <Border x:Name="Card" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="16,14">
+        <ContentPresenter/>
+       </Border>
+       <Border x:Name="HoverLayer" Background="{DynamicResource StateLayerBrush}" Opacity="0" CornerRadius="14" IsHitTestVisible="False"/>
+      </Grid>
       <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Card" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/></Trigger>
-       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Card" Property="Background" Value="{DynamicResource SurfaceSelectedBrush}"/><Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0.025" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter TargetName="Card" Property="Background" Value="{DynamicResource SurfaceSelectedBrush}"/>
+        <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter TargetName="Card" Property="BorderThickness" Value="1.5"/>
+        <Setter TargetName="Card" Property="Padding" Value="15.5,13.5"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+
+  <!-- 代理节点卡片显式样式 -->
+  <Style x:Key="NodeCardItemStyle" TargetType="ListBoxItem">
+   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="Margin" Value="0,0,10,8"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource RoundedFocusVisual}"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="ListBoxItem">
+      <Grid>
+       <Border x:Name="NodeCard" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="15,12">
+        <ContentPresenter/>
+       </Border>
+       <Border x:Name="HoverLayer" Background="{DynamicResource StateLayerBrush}" Opacity="0" CornerRadius="12" IsHitTestVisible="False"/>
+      </Grid>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="NodeCard" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/>
+        <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0.025" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+        <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="HoverLayer" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+       </Trigger>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter TargetName="NodeCard" Property="Background" Value="{DynamicResource SurfaceSelectedBrush}"/>
+        <Setter TargetName="NodeCard" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter TargetName="NodeCard" Property="BorderThickness" Value="1.5"/>
+        <Setter TargetName="NodeCard" Property="Padding" Value="14.5,11.5"/>
+       </Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
     </Setter.Value>
@@ -402,74 +520,111 @@
   </Style>
  </Window.Resources>
 
- <Grid Margin="26,22,26,18">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+ <Grid Margin="28,18,28,16">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/>
+   <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
 
-  <!-- 顶栏 -->
-  <Grid Margin="0,0,0,18">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-   <Border Width="44" Height="44" CornerRadius="12" Background="{DynamicResource AccentBgBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1">
-    <Viewbox Margin="11"><Path Data="M12 1 L22 5 L22 13 C22 20 12 25 12 25 C12 25 2 20 2 13 L2 5 Z M12 6 L12 19" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.9" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/></Viewbox>
+  <!-- 顶栏：品牌标识 + 轻量状态胶囊 + 清晰 3 级操作按钮 -->
+  <Grid Margin="0,0,0,14">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="Auto"/>
+    <ColumnDefinition Width="*"/>
+    <ColumnDefinition Width="Auto"/>
+   </Grid.ColumnDefinitions>
+   <Border Width="38" Height="38" CornerRadius="11" Background="{DynamicResource InfoBgBrush}" VerticalAlignment="Center">
+    <Viewbox Margin="9">
+     <Path Data="M12 1.5 L21 5 L21 12.8 C21 19.2 12 24 12 24 C12 24 3 19.2 3 12.8 L3 5 Z M12 6.5 L12 17.8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.9" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/>
+    </Viewbox>
    </Border>
-   <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-    <TextBlock Text="Claude 守卫" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-    <TextBlock Text="本地代理边界、守护心跳与运行状态" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,3,0,0"/>
+   <StackPanel Grid.Column="1" Margin="13,0,16,0" VerticalAlignment="Center">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <TextBlock Text="Claude 守卫" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+     <Border x:Name="OverallStatusBadge" Background="{DynamicResource WarnBgBrush}" BorderBrush="Transparent" BorderThickness="0" CornerRadius="11" Padding="10,3" Margin="12,1,0,0" VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <Border x:Name="OverallStatusDot" Width="6" Height="6" CornerRadius="3" Background="{DynamicResource WarnBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+       <TextBlock x:Name="OverallStatus" Text="正在读取本机" Foreground="{DynamicResource WarnBrush}" FontWeight="{DynamicResource UiEmphasisWeight}" FontSize="12"/>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+     <TextBlock Text="本地代理边界与运行守护" Foreground="{DynamicResource MutedBrush}" FontSize="13"/>
+     <TextBlock Text="·" Foreground="{DynamicResource SubtleBrush}" FontSize="13" Margin="8,0"/>
+     <TextBlock x:Name="LastUpdated" Text="尚未检测" Foreground="{DynamicResource SubtleBrush}" FontSize="13"/>
+    </StackPanel>
    </StackPanel>
    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-    <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
-     <Border x:Name="OverallStatusBadge" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="12,5" HorizontalAlignment="Right">
-      <TextBlock x:Name="OverallStatus" Text="正在读取本机" Foreground="{DynamicResource WarnBrush}" FontWeight="Medium" FontSize="12"/>
-     </Border>
-     <TextBlock x:Name="LastUpdated" Text="尚未检测" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="11" HorizontalAlignment="Right" Margin="0,5,0,0"/>
-    </StackPanel>
-    <Button x:Name="BtnTheme" Content="深色模式" Style="{StaticResource GhostButtonStyle}" Padding="12,8" Margin="0,0,8,0" ToolTip="切换浅色 / 深色主题"/>
+    <Button x:Name="BtnFullForce" Content="强制全量" Style="{StaticResource TextButtonStyle}" Margin="0,0,4,0" ToolTip="忽略缓存，重新执行全部检测"/>
     <Button x:Name="BtnRefresh" Content="刷新本机" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0"/>
-    <Button x:Name="BtnFull" Content="全部检测" Style="{StaticResource PrimaryButtonStyle}"/>
-    <Button x:Name="BtnFullForce" Content="强制全量" Style="{StaticResource GhostButtonStyle}" Foreground="{DynamicResource AccentSoftBrush}" Margin="8,0,0,0" ToolTip="忽略缓存，重新执行全部检测"/>
+    <Button x:Name="BtnFull" Content="全部检测" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"/>
+    <Button x:Name="BtnTheme" Style="{StaticResource IconButtonStyle}" ToolTip="切换浅色 / 深色主题">
+     <Path x:Name="ThemeIconPath" Width="18" Height="18" Stretch="Uniform" Data="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Fill="Transparent"/>
+    </Button>
    </StackPanel>
   </Grid>
 
-  <!-- 概览统计卡 -->
-  <Grid Grid.Row="1" Margin="0,0,0,16">
-   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-   <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="17,14">
-    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <Border x:Name="GuardAccentBar" Width="3.5" CornerRadius="2" Background="{DynamicResource InfoBrush}" Margin="0,2,14,2"/>
-     <StackPanel Grid.Column="1">
-      <TextBlock Text="守护状态" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium"/>
-      <TextBlock x:Name="GuardHeadline" Text="等待心跳" FontSize="18.5" FontWeight="SemiBold" Margin="0,5,0,3"/>
-      <TextBlock x:Name="GuardSubline" Text="任务 + 进程 + 心跳" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
+  <!-- 统一概览信息带（取代三块厚边框竖彩条卡片，释放垂直呼吸感） -->
+  <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,12" Margin="0,0,0,12">
+   <Grid>
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <!-- 段 1：守护状态 -->
+    <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Border x:Name="GuardAccentBar" Width="7" Height="7" CornerRadius="3.5" Background="{DynamicResource InfoBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+      <TextBlock Text="守护状态" Foreground="{DynamicResource MutedBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}"/>
      </StackPanel>
-    </Grid>
-   </Border>
-   <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="17,14">
-    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <Border Width="3.5" CornerRadius="2" Background="{DynamicResource AccentBrush}" Margin="0,2,14,2"/>
-     <StackPanel Grid.Column="1">
-      <TextBlock Text="本轮检查" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium"/>
-      <TextBlock x:Name="CountHeadline" Text="0 / 14" FontSize="18.5" FontWeight="SemiBold" Margin="0,5,0,3"/>
-      <TextBlock x:Name="CountSubline" Text="等待采集" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
-     </StackPanel>
-    </Grid>
-   </Border>
-   <Border Grid.Column="4" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="17,14">
-    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <Border Width="3.5" CornerRadius="2" Background="{DynamicResource WarnBrush}" Margin="0,2,14,2"/>
-     <StackPanel Grid.Column="1">
-      <TextBlock Text="保护验收" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium"/>
-      <TextBlock Text="仍有未验收范围" Foreground="{DynamicResource WarnBrush}" FontSize="18.5" FontWeight="SemiBold" Margin="0,5,0,3"/>
-      <TextBlock Text="在“验收记录”查看依据" Foreground="{DynamicResource MutedBrush}" FontSize="11.5"/>
-     </StackPanel>
-    </Grid>
-   </Border>
-  </Grid>
+     <Grid Margin="0,4,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="GuardHeadline" Text="等待心跳" FontFamily="{DynamicResource DisplayFont}" FontSize="18" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Bottom"/>
+      <TextBlock x:Name="GuardSubline" Grid.Column="1" Text="任务 + 进程 + 心跳" Foreground="{DynamicResource SubtleBrush}" FontSize="13" Margin="10,0,0,1" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+     </Grid>
+    </StackPanel>
 
+    <Border Grid.Column="1" Width="1" Background="{DynamicResource DividerBrush}" Margin="4,4,20,4"/>
+
+    <!-- 段 2：本轮检查 -->
+    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,16,0">
+     <TextBlock Text="本轮检查" Foreground="{DynamicResource MutedBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+     <Grid Margin="0,4,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <TextBlock x:Name="CountHeadline" Text="0 / 14" FontFamily="{DynamicResource DisplayFont}" FontSize="18" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Bottom"/>
+      <TextBlock x:Name="CountSubline" Grid.Column="1" Text="等待采集" Foreground="{DynamicResource SubtleBrush}" FontSize="13" Margin="10,0,0,1" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+     </Grid>
+    </StackPanel>
+
+    <Border Grid.Column="3" Width="1" Background="{DynamicResource DividerBrush}" Margin="4,4,20,4"/>
+
+    <!-- 段 3：保护验收 -->
+    <StackPanel Grid.Column="4" VerticalAlignment="Center">
+     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Border Width="7" Height="7" CornerRadius="3.5" Background="{DynamicResource WarnBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+      <TextBlock Text="保护验收" Foreground="{DynamicResource MutedBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+     </StackPanel>
+     <Grid Margin="0,4,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+      <TextBlock Text="仍有未验收范围" FontFamily="{DynamicResource DisplayFont}" FontSize="18" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource WarnBrush}" VerticalAlignment="Bottom"/>
+      <TextBlock Grid.Column="1" Text="见验收记录" Foreground="{DynamicResource SubtleBrush}" FontSize="13" Margin="10,0,0,1" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+     </Grid>
+    </StackPanel>
+   </Grid>
+  </Border>
+
+  <!-- 主工作区页签 -->
   <TabControl x:Name="MainTabs" Grid.Row="2" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}">
    <TabControl.Template>
     <ControlTemplate TargetType="TabControl">
      <Grid>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,14">
+      <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Margin="0,0,0,12">
        <TabPanel IsItemsHost="True"/>
       </Border>
       <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"/>
@@ -477,251 +632,294 @@
     </ControlTemplate>
    </TabControl.Template>
 
+   <!-- 页签 1：状态总览 -->
    <TabItem Header="状态总览">
     <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition x:Name="DetailColumn" Width="344"/></Grid.ColumnDefinitions>
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="18"/>
+      <ColumnDefinition x:Name="DetailColumn" Width="348"/>
+     </Grid.ColumnDefinitions>
+
+     <!-- 左：检测卡片网格 -->
      <Grid>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <DockPanel Margin="2,0,10,12">
-       <TextBlock Text="按项目检查与处理" Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center"/>
+      <DockPanel Margin="2,0,12,8">
+       <TextBlock Text="按项目检查与处理" Foreground="{DynamicResource MutedBrush}" FontSize="13" VerticalAlignment="Center"/>
        <CheckBox x:Name="OnlyAttention" Content="只看需处理" HorizontalAlignment="Right" Margin="12,0,0,0" VerticalAlignment="Center"/>
       </DockPanel>
-      <ListBox x:Name="CheckCards" Tag="235" Grid.Row="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.PanningMode="VerticalOnly">
+      <ListBox x:Name="CheckCards" Tag="235" Grid.Row="1" ItemContainerStyle="{StaticResource CheckCardItemStyle}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.PanningMode="VerticalOnly">
        <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
        <ListBox.GroupStyle>
         <GroupStyle>
-         <GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text="{Binding Name}" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" Margin="2,6,0,10"/></DataTemplate></GroupStyle.HeaderTemplate>
+         <GroupStyle.HeaderTemplate>
+          <DataTemplate>
+           <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Foreground="{DynamicResource SubtleBrush}" Margin="2,8,0,8"/>
+          </DataTemplate>
+         </GroupStyle.HeaderTemplate>
          <GroupStyle.Panel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></GroupStyle.Panel>
         </GroupStyle>
        </ListBox.GroupStyle>
        <ListBox.ItemTemplate>
         <DataTemplate>
-         <Grid MinHeight="104">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Border Width="3" CornerRadius="2" Background="{Binding Color}" Margin="0,2,12,2" Opacity="0.92"/>
-          <Grid Grid.Column="1">
-           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-           <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-            <Border Grid.Column="1" Background="{DynamicResource SurfaceElevatedBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8,3" VerticalAlignment="Center">
-             <TextBlock Text="{Binding StateLabel}" Foreground="{Binding Color}" FontSize="11" FontWeight="Medium"/>
-            </Border>
-           </Grid>
-           <TextBlock Grid.Row="1" Text="{Binding Value}" Foreground="{Binding Color}" FontSize="12.5" FontWeight="Medium" LineHeight="18" Margin="0,10,0,10" TextTrimming="CharacterEllipsis" MaxHeight="38"/>
-           <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding DisplayTime}" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="11" VerticalAlignment="Center"/>
-            <Button Grid.Column="1" Content="{Binding ActionLabel}" Tag="{Binding Id}" IsEnabled="{Binding ActionEnabled}" Background="{Binding ActionBackground}" Style="{StaticResource CardActionButtonStyle}" ToolTip="{Binding ActionHint}"/>
-           </Grid>
+         <Grid MinHeight="96">
+          <Grid.RowDefinitions>
+           <RowDefinition Height="Auto"/>
+           <RowDefinition Height="*"/>
+           <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <!-- 顶行：极简状态圆点 + 标题 + 轻量状态标签 -->
+          <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+           </Grid.ColumnDefinitions>
+           <Border Width="7" Height="7" CornerRadius="3.5" Background="{Binding Color}" Margin="0,1,8,0" VerticalAlignment="Center"/>
+           <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="15" FontWeight="{DynamicResource UiEmphasisWeight}" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,8,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+           <Border Grid.Column="2" Background="{Binding BadgeBg}" CornerRadius="8" Padding="7,2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding StateLabel}" Foreground="{Binding Color}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+           </Border>
+          </Grid>
+          <!-- 中行：干净中性正文（仅异常项语义着色） -->
+          <TextBlock Grid.Row="1" Text="{Binding Value}" Foreground="{Binding ValueColor}" FontSize="13" LineHeight="19" Margin="15,8,0,10" TextTrimming="CharacterEllipsis" MaxHeight="38"/>
+          <!-- 底行：Tabular 时间 + 无框轻量操作 -->
+          <Grid Grid.Row="2" Margin="15,0,0,0">
+           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+           <TextBlock Text="{Binding DisplayTime}" Foreground="{DynamicResource SubtleBrush}" FontSize="12" VerticalAlignment="Center"/>
+           <Button Grid.Column="1" Content="{Binding ActionLabel}" Tag="{Binding Id}" IsEnabled="{Binding ActionEnabled}" Background="{Binding ActionBackground}" Foreground="{Binding ActionForeground}" Style="{StaticResource CardActionButtonStyle}" ToolTip="{Binding ActionHint}"/>
           </Grid>
          </Grid>
         </DataTemplate>
        </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock x:Name="EmptyState" Grid.Row="1" Text="当前没有需处理的项目" Foreground="{DynamicResource MutedBrush}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+      <TextBlock x:Name="EmptyState" Grid.Row="1" Text="当前没有需处理的项目" Foreground="{DynamicResource MutedBrush}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
      </Grid>
 
-     <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20,18">
+     <!-- 右：检测详情抽屉 -->
+     <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="16" Padding="22,18">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
        <StackPanel>
-        <TextBlock Text="检测详情" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium" Margin="0,0,0,8"/>
-        <TextBlock x:Name="DetailTitle" Text="选择一项检查" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-        <Border x:Name="DetailStateBadge" Background="{DynamicResource InfoBgBrush}" BorderBrush="{DynamicResource InfoBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,4" HorizontalAlignment="Left" Margin="0,10,0,16">
-         <TextBlock x:Name="DetailState" Text="等待采集" Foreground="{DynamicResource InfoBrush}" FontSize="11.5" FontWeight="Medium"/>
+        <TextBlock x:Name="DetailTitle" Text="选择一项检查" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+        <Border x:Name="DetailStateBadge" Background="{DynamicResource InfoBgBrush}" BorderBrush="Transparent" BorderThickness="0" CornerRadius="10" Padding="10,4" HorizontalAlignment="Left" Margin="0,8,0,12">
+         <TextBlock x:Name="DetailState" Text="等待采集" Foreground="{DynamicResource InfoBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
         </Border>
-        <TextBlock x:Name="DetailSummary" Text="选择卡片查看依据。" Foreground="{DynamicResource TextSecondaryBrush}" LineHeight="22" FontSize="13" MinHeight="30"/>
-        <Button x:Name="BtnCardAction" Content="重新检查" Style="{StaticResource PrimaryButtonStyle}" Margin="0,18,0,0" Padding="14,10"/>
-        <Button x:Name="BtnProxySettings" Content="打开代理客户端" Style="{StaticResource GhostButtonStyle}" Foreground="{DynamicResource AccentSoftBrush}" Margin="0,9,0,0" Visibility="Collapsed"/>
-        <Border Background="{DynamicResource DividerBrush}" Height="1" Margin="0,18,0,16"/>
-        <TextBlock Text="本次观察" Foreground="{DynamicResource MutedBrush}" FontSize="12" FontWeight="Medium" Margin="0,0,0,10"/>
+        <TextBlock x:Name="DetailSummary" Text="选择左侧检查项以查看观测依据。" Foreground="{DynamicResource TextSecondaryBrush}" LineHeight="21" FontSize="13" MinHeight="24"/>
+        <WrapPanel Margin="0,14,0,0" Orientation="Horizontal">
+         <Button x:Name="BtnCardAction" Content="重新检查" Style="{StaticResource TonalButtonStyle}" Margin="0,0,8,0"/>
+         <Button x:Name="BtnProxySettings" Content="打开代理客户端" Style="{StaticResource TextButtonStyle}" Visibility="Collapsed"/>
+        </WrapPanel>
+        <Border Background="{DynamicResource DividerBrush}" Height="1" Margin="0,16,0,14"/>
+        <TextBlock Text="本次观察" Foreground="{DynamicResource MutedBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,0,0,8"/>
         <ItemsControl x:Name="DetailEvidence" HorizontalContentAlignment="Stretch">
          <ItemsControl.ItemTemplate>
           <DataTemplate>
-           <TextBlock Text="{Binding}" Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}" TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" LineHeight="20"/>
+           <TextBlock Text="{Binding}" Width="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ItemsControl}}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,6" LineHeight="20"/>
           </DataTemplate>
          </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <Expander Header="检测方式与判断范围" Foreground="{DynamicResource MutedBrush}" Margin="0,14,0,0" FontSize="12">
-         <StackPanel Margin="2,4,0,0">
-          <TextBlock Text="检测方式" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium" Margin="0,10,0,5"/>
-          <TextBlock x:Name="DetailMethod" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" LineHeight="19"/>
-          <TextBlock Text="判断范围" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium" Margin="0,14,0,5"/>
-          <TextBlock x:Name="DetailScope" Foreground="{DynamicResource WarnBrush}" FontSize="12.5" LineHeight="19"/>
-          <TextBlock Text="建议" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium" Margin="0,14,0,5"/>
-          <TextBlock x:Name="DetailAction" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" LineHeight="19"/>
+        <Expander Header="检测方式与判断范围" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" FontSize="13">
+         <StackPanel Margin="4,4,0,0">
+          <TextBlock Text="检测方式" Foreground="{DynamicResource SubtleBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,8,0,4"/>
+          <TextBlock x:Name="DetailMethod" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" LineHeight="20"/>
+          <TextBlock Text="判断范围" Foreground="{DynamicResource SubtleBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,12,0,4"/>
+          <TextBlock x:Name="DetailScope" Foreground="{DynamicResource WarnBrush}" FontSize="13" LineHeight="20"/>
+          <TextBlock Text="处理建议" Foreground="{DynamicResource SubtleBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,12,0,4"/>
+          <TextBlock x:Name="DetailAction" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" LineHeight="20"/>
          </StackPanel>
         </Expander>
-        <TextBlock x:Name="DetailTime" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="11" Margin="0,20,0,0"/>
+        <TextBlock x:Name="DetailTime" Foreground="{DynamicResource SubtleBrush}" FontSize="12" Margin="0,16,0,0"/>
        </StackPanel>
       </ScrollViewer>
      </Border>
     </Grid>
    </TabItem>
 
+   <!-- 页签 2：验收记录（限制舒适阅读宽度，消除刺眼大面积撞色横幅） -->
    <TabItem Header="验收记录">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-     <StackPanel Margin="0,2,12,0">
-      <TextBlock Text="历史实验与当前检查分开展示" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-      <TextBlock Text="历史通过不会自动点亮实时检查，也不会代表本机已有完整防火墙隔离。" Foreground="{DynamicResource MutedBrush}" FontSize="12.5" Margin="0,8,0,18"/>
-      <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,12">
+     <StackPanel MaxWidth="780" HorizontalAlignment="Left" Margin="2,4,16,8">
+      <TextBlock Text="历史实验与当前检查分开展示" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+      <TextBlock Text="历史通过不会自动点亮实时检查，也不会代表本机已有完整防火墙隔离。" Foreground="{DynamicResource MutedBrush}" FontSize="13" Margin="0,6,0,18" LineHeight="20"/>
+
+      <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,16" Margin="0,0,0,12">
        <StackPanel>
-        <TextBlock Text="当前保护策略" Foreground="{DynamicResource InfoBrush}" FontSize="15.5" FontWeight="SemiBold"/>
-        <TextBlock x:Name="PolicyCurrent" Text="等待读取当前规则。配置生效与受控程序命中分开验收。" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,10,0,0" LineHeight="23"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+         <Border Width="7" Height="7" CornerRadius="3.5" Background="{DynamicResource InfoBrush}" Margin="0,1,8,0" VerticalAlignment="Center"/>
+         <TextBlock Text="当前保护策略" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+        </StackPanel>
+        <TextBlock x:Name="PolicyCurrent" Text="等待读取当前规则。配置生效与受控程序命中分开验收。" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="15,8,0,0" LineHeight="22"/>
        </StackPanel>
       </Border>
-      <Border Background="{DynamicResource PassBgBrush}" BorderBrush="{DynamicResource PassBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,12">
+
+      <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,16" Margin="0,0,0,12">
        <StackPanel>
-        <TextBlock Text="普通权限守护 · 历史通过" Foreground="{DynamicResource PassBrush}" FontSize="15.5" FontWeight="SemiBold"/>
-        <TextBlock x:Name="HistoryLimited" Text="等待导入验收记录" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,10,0,0" LineHeight="23"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+         <Border Width="7" Height="7" CornerRadius="3.5" Background="{DynamicResource PassBrush}" Margin="0,1,8,0" VerticalAlignment="Center"/>
+         <TextBlock Text="普通权限守护" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+         <Border Background="{DynamicResource PassBgBrush}" CornerRadius="8" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="历史通过" Foreground="{DynamicResource PassBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+         </Border>
+        </StackPanel>
+        <TextBlock x:Name="HistoryLimited" Text="等待导入验收记录" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="15,8,0,0" LineHeight="22"/>
        </StackPanel>
       </Border>
-      <Border Background="{DynamicResource FailBgBrush}" BorderBrush="{DynamicResource FailBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20" Margin="0,0,0,12">
+
+      <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,16" Margin="0,0,0,12">
        <StackPanel>
-        <TextBlock Text="结束管理员进程 · 历史失败" Foreground="{DynamicResource FailBrush}" FontSize="15.5" FontWeight="SemiBold"/>
-        <TextBlock x:Name="HistoryAdmin" Text="等待导入失败记录" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,10,0,0" LineHeight="23"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+         <Border Width="7" Height="7" CornerRadius="3.5" Background="{DynamicResource FailBrush}" Margin="0,1,8,0" VerticalAlignment="Center"/>
+         <TextBlock Text="结束管理员进程" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+         <Border Background="{DynamicResource FailBgBrush}" CornerRadius="8" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="历史失败" Foreground="{DynamicResource FailBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+         </Border>
+        </StackPanel>
+        <TextBlock x:Name="HistoryAdmin" Text="等待导入失败记录" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="15,8,0,0" LineHeight="22"/>
        </StackPanel>
       </Border>
-      <Border Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="20">
+
+      <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20,16">
        <StackPanel>
-        <TextBlock Text="三入口 L3 · 未验收" Foreground="{DynamicResource WarnBrush}" FontSize="15.5" FontWeight="SemiBold"/>
-        <TextBlock Text="Firefox、桌面端、CLI / Cowork 分别按实际流量验收。IPv6、DNS、VM、更新及重启场景以各自证据为准；单项配置与有限探测不构成完整防断线证明。" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="0,10,0,0" LineHeight="23"/>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+         <Border Width="7" Height="7" CornerRadius="3.5" Background="{DynamicResource WarnBrush}" Margin="0,1,8,0" VerticalAlignment="Center"/>
+         <TextBlock Text="三入口 L3 覆盖边界" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+         <Border Background="{DynamicResource WarnBgBrush}" CornerRadius="8" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+          <TextBlock Text="未验收" Foreground="{DynamicResource WarnBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+         </Border>
+        </StackPanel>
+        <TextBlock Text="Firefox、桌面端、CLI / Cowork 分别按实际流量验收。IPv6、DNS、VM、更新及重启场景以各自证据为准；单项配置与有限探测不构成完整防断线证明。" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" Margin="15,8,0,0" LineHeight="22"/>
        </StackPanel>
       </Border>
-      <TextBlock x:Name="HistorySource" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" Margin="0,16,0,0"/>
+
+      <TextBlock x:Name="HistorySource" Foreground="{DynamicResource SubtleBrush}" FontSize="12" Margin="2,14,0,0"/>
      </StackPanel>
     </ScrollViewer>
    </TabItem>
 
+   <!-- 页签 3：运行日志（统一干净列表容器 + 极细行分割线） -->
    <TabItem Header="运行日志">
     <Grid>
      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <TextBlock Text="守护近期记录 · 仅显示本机事件摘要" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,0,0,12"/>
-     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-      <ItemsControl x:Name="LogEntries">
-       <ItemsControl.ItemTemplate>
-        <DataTemplate>
-         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="15,11" Margin="0,0,10,8">
-          <Grid>
-           <Grid.ColumnDefinitions><ColumnDefinition Width="156"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-           <TextBlock Text="{Binding Time}" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="11.5" VerticalAlignment="Top"/>
-           <StackPanel Grid.Column="1">
-            <TextBlock Text="{Binding Title}" Foreground="{Binding Color}" FontWeight="Medium" FontSize="13"/>
-            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" LineHeight="19" Margin="0,4,0,0"/>
-           </StackPanel>
-          </Grid>
-         </Border>
-        </DataTemplate>
-       </ItemsControl.ItemTemplate>
-      </ItemsControl>
-     </ScrollViewer>
+     <TextBlock Text="守护近期记录 · 仅显示本机事件摘要" Foreground="{DynamicResource MutedBrush}" FontSize="13" Margin="2,0,0,10"/>
+     <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="6,4">
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+       <ItemsControl x:Name="LogEntries">
+        <ItemsControl.ItemTemplate>
+         <DataTemplate>
+          <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1" Padding="14,12">
+           <Grid>
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="136"/>
+             <ColumnDefinition Width="Auto"/>
+             <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{Binding Time}" Foreground="{DynamicResource SubtleBrush}" FontSize="12" VerticalAlignment="Top" Margin="0,2,0,0"/>
+            <Border Grid.Column="1" Width="7" Height="7" CornerRadius="3.5" Background="{Binding Color}" VerticalAlignment="Top" Margin="0,6,12,0"/>
+            <StackPanel Grid.Column="2">
+             <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="{DynamicResource UiEmphasisWeight}" FontSize="14"/>
+             <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" LineHeight="20" Margin="0,3,0,0"/>
+            </StackPanel>
+           </Grid>
+          </Border>
+         </DataTemplate>
+        </ItemsControl.ItemTemplate>
+       </ItemsControl>
+      </ScrollViewer>
+     </Border>
     </Grid>
    </TabItem>
 
+   <!-- 页签 4：代理节点 -->
    <TabItem Header="代理节点">
     <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="380"/></Grid.ColumnDefinitions>
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="18"/>
+      <ColumnDefinition Width="364"/>
+     </Grid.ColumnDefinitions>
      <Grid>
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-      <DockPanel Margin="2,0,10,12">
+      <DockPanel Margin="2,0,10,10">
        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBlock x:Name="NodeCountText" Text="节点扫描中" Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center"/>
-        <Border x:Name="NodeFitPill" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="8,3" Margin="10,0,0,0" VerticalAlignment="Center">
-         <TextBlock x:Name="NodeFitBadge" Text="等待检查" Foreground="{DynamicResource WarnBrush}" FontSize="11" FontWeight="Medium"/>
+        <TextBlock x:Name="NodeCountText" Text="节点扫描中" Foreground="{DynamicResource MutedBrush}" FontSize="13" VerticalAlignment="Center"/>
+        <Border x:Name="NodeFitPill" Background="{DynamicResource WarnBgBrush}" BorderBrush="Transparent" BorderThickness="0" CornerRadius="9" Padding="9,3" Margin="10,0,0,0" VerticalAlignment="Center">
+         <TextBlock x:Name="NodeFitBadge" Text="等待检查" Foreground="{DynamicResource WarnBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
         </Border>
        </StackPanel>
-       <Button x:Name="BtnNodeScan" Content="重新扫描" Style="{StaticResource GhostButtonStyle}" Foreground="{DynamicResource AccentSoftBrush}" Padding="13,6" HorizontalAlignment="Right" FontSize="11.5"/>
+       <Button x:Name="BtnNodeScan" Content="重新扫描" Style="{StaticResource TextButtonStyle}" HorizontalAlignment="Right"/>
       </DockPanel>
-      <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="15,11" Margin="0,0,10,12">
+      <Border Grid.Row="1" Background="{DynamicResource SurfaceTonalBrush}" CornerRadius="12" Padding="16,12" Margin="0,0,10,12">
        <StackPanel>
-        <TextBlock x:Name="NodeConfigLine" Text="正在读取配置…" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" FontWeight="Medium"/>
-        <TextBlock x:Name="NodeTypeLine" Text="" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" Margin="0,5,0,0"/>
+        <TextBlock x:Name="NodeConfigLine" Text="正在读取配置…" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+        <TextBlock x:Name="NodeTypeLine" Text="" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,4,0,0"/>
        </StackPanel>
       </Border>
-      <ListBox x:Name="NodeList" Grid.Row="2" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
-       <ListBox.ItemContainerStyle>
-        <Style TargetType="ListBoxItem">
-         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-         <Setter Property="Padding" Value="0"/>
-         <Setter Property="Margin" Value="0,0,10,9"/>
-         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-         <Setter Property="Template">
-          <Setter.Value>
-           <ControlTemplate TargetType="ListBoxItem">
-            <Border x:Name="NodeCard" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14,11">
-             <ContentPresenter/>
-            </Border>
-            <ControlTemplate.Triggers>
-             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="NodeCard" Property="Background" Value="{DynamicResource SurfaceCardHoverBrush}"/><Setter TargetName="NodeCard" Property="BorderBrush" Value="{DynamicResource BorderHoverBrush}"/></Trigger>
-             <Trigger Property="IsSelected" Value="True"><Setter TargetName="NodeCard" Property="Background" Value="{DynamicResource SurfaceSelectedBrush}"/><Setter TargetName="NodeCard" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
-            </ControlTemplate.Triggers>
-           </ControlTemplate>
-          </Setter.Value>
-         </Setter>
-        </Style>
-       </ListBox.ItemContainerStyle>
+      <ListBox x:Name="NodeList" Grid.Row="2" ItemContainerStyle="{StaticResource NodeCardItemStyle}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto">
        <ListBox.ItemTemplate>
         <DataTemplate>
          <Grid MinHeight="42">
           <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <Border Width="3" CornerRadius="2" Background="{Binding Color}" Margin="0,2,11,2" Opacity="0.92"/>
+          <Border Width="7" Height="7" CornerRadius="3.5" Background="{Binding Color}" Margin="0,6,11,0" VerticalAlignment="Top"/>
           <Grid Grid.Column="1">
            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
            <StackPanel Orientation="Horizontal">
-            <Border Background="{DynamicResource AccentBgBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding CountryVisibility}">
-             <TextBlock Text="{Binding Country}" Foreground="{DynamicResource AccentBrush}" FontSize="11" FontWeight="Medium"/>
+            <Border Background="{DynamicResource InfoBgBrush}" CornerRadius="6" Padding="6,2" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding CountryVisibility}">
+             <TextBlock Text="{Binding Country}" Foreground="{DynamicResource InfoBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}"/>
             </Border>
-            <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="Medium" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="{DynamicResource UiEmphasisWeight}" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
            </StackPanel>
-           <TextBlock Grid.Row="1" Text="{Binding Groups}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+           <TextBlock Grid.Row="1" Text="{Binding Groups}" Foreground="{DynamicResource MutedBrush}" FontSize="12" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
           </Grid>
           <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
-           <Border Background="{DynamicResource SurfaceElevatedBrush}" BorderBrush="{DynamicResource PillBorderBrush}" BorderThickness="1" CornerRadius="6" Padding="8,2" HorizontalAlignment="Right">
-            <TextBlock Text="{Binding StatusLabel}" Foreground="{Binding Color}" FontSize="11" FontWeight="Medium"/>
-           </Border>
-           <TextBlock Text="{Binding Type}" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="10.5" HorizontalAlignment="Right" Margin="0,4,0,0"/>
+           <TextBlock Text="{Binding StatusLabel}" Foreground="{Binding Color}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" HorizontalAlignment="Right"/>
+           <TextBlock Text="{Binding Type}" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="12" HorizontalAlignment="Right" Margin="0,3,0,0"/>
           </StackPanel>
          </Grid>
         </DataTemplate>
        </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock x:Name="NodeEmpty" Grid.Row="2" Text="未找到节点；检查 Clash 配置路径" Foreground="{DynamicResource MutedBrush}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
+      <TextBlock x:Name="NodeEmpty" Grid.Row="2" Text="未找到节点；请检查 Clash 配置路径" Foreground="{DynamicResource MutedBrush}" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
      </Grid>
-     <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="18,15">
+
+     <!-- 右：固定线路组配置面板 -->
+     <Border Grid.Column="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="16" Padding="20,18">
       <Grid>
        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,8">
+       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,10">
         <StackPanel>
-         <TextBlock Text="固定线路组" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" FontWeight="Medium" Margin="0,0,0,4"/>
-         <TextBlock x:Name="NodeGroupTitle" Text="Claude固定线路" FontSize="15.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-         <TextBlock x:Name="NodeGroupFit" Text="等待检查" Foreground="{DynamicResource WarnBrush}" Margin="0,4,0,8" FontSize="12" FontWeight="Medium" LineHeight="17"/>
-         <Border Background="{DynamicResource DividerBrush}" Height="1" Margin="0,0,0,8"/>
-         <TextBlock x:Name="NodeGroupMembers" Text="" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" LineHeight="17" TextWrapping="Wrap" Margin="0,0,0,2"/>
-         <TextBlock x:Name="NodeSourceLine" Text="" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="0,6,0,0" LineHeight="15" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Text="固定线路组" Foreground="{DynamicResource SubtleBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,0,0,4"/>
+         <TextBlock x:Name="NodeGroupTitle" Text="Claude固定线路" FontFamily="{DynamicResource DisplayFont}" FontSize="18" FontWeight="{DynamicResource UiHeadingWeight}" Foreground="{DynamicResource TextPrimaryBrush}"/>
+         <TextBlock x:Name="NodeGroupFit" Text="等待检查" Foreground="{DynamicResource WarnBrush}" Margin="0,6,0,12" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}" LineHeight="19"/>
+         <Border Background="{DynamicResource DividerBrush}" Height="1" Margin="0,0,0,12"/>
+         <TextBlock x:Name="NodeGroupMembers" Text="" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Margin="0,0,0,4"/>
+         <TextBlock x:Name="NodeSourceLine" Text="" Foreground="{DynamicResource SubtleBrush}" FontFamily="{DynamicResource MonoFont}" FontSize="12" Margin="0,8,0,0" LineHeight="18" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
        </ScrollViewer>
        <StackPanel Grid.Row="1">
-        <Border Background="{DynamicResource DividerBrush}" Height="1" Margin="0,0,0,9"/>
-        <TextBlock Text="设为固定组成员" Foreground="{DynamicResource MutedBrush}" FontSize="12" FontWeight="Medium" Margin="0,0,0,6"/>
-        <Border x:Name="NodePickBox" Background="{DynamicResource SurfaceRecessedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="11,7" Margin="0,0,0,8">
+        <Border Background="{DynamicResource DividerBrush}" Height="1" Margin="0,0,0,12"/>
+        <TextBlock Text="设为固定组成员" Foreground="{DynamicResource MutedBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,0,0,8"/>
+        <Border x:Name="NodePickBox" Background="{DynamicResource SurfaceTonalBrush}" CornerRadius="12" Padding="14,10" Margin="0,0,0,10">
          <StackPanel>
-          <TextBlock Text="待设为固定组成员" Foreground="{DynamicResource SubtleBrush}" FontSize="11"/>
-          <TextBlock x:Name="NodePickName" Text="未选择" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="Medium" Margin="0,3,0,0" TextWrapping="Wrap"/>
+          <TextBlock Text="当前选中节点" Foreground="{DynamicResource SubtleBrush}" FontSize="12"/>
+          <TextBlock x:Name="NodePickName" Text="未选择" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,3,0,0" TextWrapping="Wrap"/>
          </StackPanel>
         </Border>
-        <Button x:Name="BtnNodeRequest" Content="设为固定组成员" Style="{StaticResource PrimaryButtonStyle}" Padding="14,7" IsEnabled="False" FontSize="12.5"/>
-        <Border x:Name="NodeRiskPanel" Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="11,9" Margin="0,8,0,0" Visibility="Collapsed">
+        <Button x:Name="BtnNodeRequest" Content="设为固定组成员" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" IsEnabled="False"/>
+        <Border x:Name="NodeRiskPanel" Background="{DynamicResource WarnBgBrush}" CornerRadius="12" Padding="14,12" Margin="0,10,0,0" Visibility="Collapsed">
          <StackPanel>
-          <TextBlock Text="⚠ 设为固定组成员前请确认" Foreground="{DynamicResource WarnBrush}" FontSize="12" FontWeight="SemiBold"/>
-          <TextBlock Text="固定组只保留这一个节点，原有成员会被替换。出口 IP 变化容易触发风控：正在登录的账号可能出现异常验证、限流或临时封禁。建议在无进行中任务时操作，原配置会自动备份以便回退。" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" LineHeight="16" Margin="0,4,0,0" TextWrapping="Wrap"/>
-          <CheckBox x:Name="NodeRiskAck" Content="我已了解：固定组将只保留该节点" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,7,0,0" FontSize="11.5"/>
-          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-           <Button x:Name="BtnNodeConfirm" Content="确认设为唯一成员" Style="{StaticResource DangerButtonStyle}" Padding="12,6" IsEnabled="False" FontSize="12"/>
-           <Button x:Name="BtnNodeCancel" Content="取消" Style="{StaticResource GhostButtonStyle}" Padding="12,6" Margin="8,0,0,0" FontSize="12"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+           <Path Width="15" Height="15" Stretch="Uniform" Data="M12 2.5 L22 20.5 L2 20.5 Z M12 9 L12 14 M12 17 L12 17.6" Stroke="{DynamicResource WarnBrush}" StrokeThickness="1.9" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,7,0" VerticalAlignment="Center"/>
+           <TextBlock Text="设为固定组成员前请确认" Foreground="{DynamicResource WarnBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}"/>
+          </StackPanel>
+          <TextBlock Text="固定组只保留这一个节点，原有成员会被替换。出口 IP 变化容易触发风控：正在登录的账号可能出现异常验证、限流或临时封禁。建议在无进行中任务时操作，原配置会自动备份以便回退。" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" LineHeight="18" Margin="0,6,0,0" TextWrapping="Wrap"/>
+          <CheckBox x:Name="NodeRiskAck" Content="我已了解：固定组将只保留该节点" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,8,0,0" FontSize="12"/>
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+           <Button x:Name="BtnNodeConfirm" Content="确认设为唯一成员" Style="{StaticResource DangerButtonStyle}" IsEnabled="False"/>
+           <Button x:Name="BtnNodeCancel" Content="取消" Style="{StaticResource TextButtonStyle}" Foreground="{DynamicResource TextSecondaryBrush}" Margin="8,0,0,0"/>
           </StackPanel>
          </StackPanel>
         </Border>
-        <TextBlock x:Name="NodeChangeResult" Foreground="{DynamicResource PassBrush}" FontSize="11.5" FontWeight="Medium" Margin="0,7,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
+        <TextBlock x:Name="NodeChangeResult" Foreground="{DynamicResource PassBrush}" FontSize="12" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,8,0,0" Visibility="Collapsed" TextWrapping="Wrap"/>
        </StackPanel>
       </Grid>
      </Border>
@@ -729,30 +927,36 @@
    </TabItem>
   </TabControl>
 
-  <!-- 底部操作区 -->
-  <Grid Grid.Row="3" Margin="0,16,0,0">
-   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-   <ProgressBar x:Name="RunProgress" Minimum="0" Maximum="14" Value="0" Margin="0,0,0,10"/>
-   <StackPanel Grid.Row="1" Margin="0,0,0,10">
-    <TextBlock x:Name="RunMessage" Text="先读取本机；联网实测由“全部检测”启动。" Foreground="{DynamicResource MutedBrush}" FontSize="12"/>
-    <TextBlock x:Name="ActionOutcome" Foreground="{DynamicResource WarnBrush}" FontSize="12" FontWeight="Medium" Margin="0,4,0,0" Visibility="Collapsed"/>
-   </StackPanel>
+  <!-- 紧凑底栏：空闲隐藏蓝条转为极细分割线 + 单行整合账号与状态 -->
+  <Grid Grid.Row="3" Margin="0,10,0,0">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <Grid Margin="0,0,0,10">
+    <Border x:Name="IdleDivider" Height="1" Background="{DynamicResource DividerBrush}" VerticalAlignment="Center"/>
+    <ProgressBar x:Name="RunProgress" Minimum="0" Maximum="14" Value="0" Visibility="Collapsed"/>
+   </Grid>
+   <TextBlock x:Name="ActionOutcome" Grid.Row="1" Foreground="{DynamicResource WarnBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}" Margin="0,0,0,8" Visibility="Collapsed"/>
    <Grid Grid.Row="2">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <Grid.ColumnDefinitions>
+     <ColumnDefinition Width="Auto"/>
+     <ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <TextBlock x:Name="CurrentAccount" Text="当前账号：读取中" Foreground="{DynamicResource MutedBrush}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,12,0"/>
-     <Button x:Name="BtnA" Content="账号 A" Style="{StaticResource PillButtonStyle}" Padding="16,7" Margin="0,0,8,0"/>
-     <Button x:Name="BtnB" Content="账号 B" Style="{StaticResource PillButtonStyle}" Padding="16,7"/>
+     <TextBlock x:Name="CurrentAccount" Text="当前账号：读取中" Foreground="{DynamicResource MutedBrush}" FontSize="13" FontWeight="{DynamicResource UiEmphasisWeight}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+     <Button x:Name="BtnA" Content="账号 A" Style="{StaticResource PillButtonStyle}" Margin="0,0,6,0"/>
+     <Button x:Name="BtnB" Content="账号 B" Style="{StaticResource PillButtonStyle}"/>
     </StackPanel>
-    <StackPanel Grid.Column="1" Orientation="Horizontal">
-     <Button x:Name="BtnFix" Visibility="Collapsed" Content="恢复守护" Style="{StaticResource PillButtonStyle}" Padding="15,7" Margin="0,0,8,0"/>
-     <Button x:Name="BtnCancel" Content="取消" Style="{StaticResource GhostButtonStyle}" Padding="15,7" Margin="0,0,8,0" Visibility="Collapsed"/>
+    <TextBlock x:Name="RunMessage" Grid.Column="1" Text="先读取本机；联网实测由“全部检测”启动。" Foreground="{DynamicResource SubtleBrush}" FontSize="12" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="18,0,16,0"/>
+    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button x:Name="BtnFix" Visibility="Collapsed" Content="恢复守护" Style="{StaticResource PillButtonStyle}" Margin="0,0,8,0"/>
+     <Button x:Name="BtnCancel" Content="取消" Style="{StaticResource GhostButtonStyle}" Margin="0,0,8,0" Visibility="Collapsed"/>
+     <Button x:Name="BtnExport" Content="导出报告" Style="{StaticResource TextButtonStyle}"/>
     </StackPanel>
    </Grid>
-   <DockPanel Grid.Row="3" Margin="0,12,0,0">
-    <TextBlock Text="联网检测按各项目的采集时间展示。" Foreground="{DynamicResource SubtleBrush}" FontSize="11"/>
-    <Button x:Name="BtnExport" Content="导出报告" Background="Transparent" BorderThickness="0" Padding="4,2" Foreground="{DynamicResource AccentSoftBrush}" FontSize="11.5" HorizontalAlignment="Right"/>
-   </DockPanel>
   </Grid>
  </Grid>
 </Window>

@@ -80,6 +80,7 @@ $settingsPath=Join-Path $trustPath 'guard-settings.json'
 if(-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)){throw ('Guard settings missing: '+$settingsPath)}
 [ClaudeWatchLinkProbe]::Check($settingsPath,$false,131072)
 $settings=[IO.File]::ReadAllText($settingsPath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
+$GuardMaintenanceQueryModuleHash=[string]$settings.GuardMaintenanceQueryModuleHash
 function Open-MaintenanceModuleStream([string]$Path,[string]$Expected){
  if([string]::IsNullOrWhiteSpace($Expected) -or $Expected -cnotmatch '^[A-F0-9]{64}$'){throw ('Missing module seal: '+$Path)}
  $stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
@@ -99,7 +100,7 @@ foreach($mod in @(
  $prop=$settings.PSObject.Properties[$mod.Field]
  $p=Join-Path $codePath $mod.Name
  $st=Open-MaintenanceModuleStream $p $(if($prop){[string]$prop.Value}else{''})
- try{. $p}finally{$st.Dispose()}
+ try{if($mod.Name -ceq 'SwitcherHealth.ps1'){. $p -MaintenanceTrustRoot $trustPath}else{. $p}}finally{$st.Dispose()}
 }
 if($isSeparated){
  $ctx=(New-ClaudeGuardBootstrapContext -CodeRoot $codePath -TrustRoot $trustPath -StateRoot $statePath -UserDataRoot $userPath).Context

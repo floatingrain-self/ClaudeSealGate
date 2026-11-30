@@ -193,8 +193,7 @@ function Get-DashboardSummary([object[]]$Records) {
     # CanLaunch 只拦真正的阻断态。tun 在显式代理模式下是 info（"显式代理，无需 TUN"），
     # 那不是失败：要求它严格等于 pass 会让 BtnA/BtnB 永久置灰，账号无法启动或切换。
     # 其余三项（core/guard/routes）仍必须 pass。
-    # 注意：本文件与 DashboardModel.ps1 各有一份 Get-DashboardSummary，
-    # SwitcherUI.ps1 只加载本文件，两处必须保持一致。
+    # 本函数的唯一实现属于本文件；DashboardModel.ps1 只是旧文件名的兼容加载入口。
     $blocking=@($critical.Keys|Where-Object { $_ -ne 'tun' -and $critical[$_] -ne 'pass' })
     $tunOk=($critical.ContainsKey('tun') -and $critical['tun'] -in @('pass','info'))
     $counts.CanLaunch=($critical.Count -eq 4 -and $blocking.Count -eq 0 -and $tunOk)

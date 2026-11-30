@@ -37,7 +37,7 @@ $ErrorActionPreference = 'Stop'
 function Write-Step([string]$Text) { Write-Host ('  ' + $Text) }
 function Fail([string]$Code, [string]$Reason) {
     Write-Host ('REFUSED [' + $Code + '] ' + $Reason) -ForegroundColor Red
-    return [pscustomobject]@{ Installed=$false; Code=$Code; Reason=$Reason; ProductionActions=0 }
+    return [pscustomobject]@{ Installed=$false; Succeeded=$false; Code=$Code; Reason=$Reason; NeedsRecovery=($Code -in @('install-failed','binding-failed','verify-failed')); RollbackStatus=$(if ($Reason -match 'Rollback warnings') { 'rollback-failed' } else { 'rolled-back' }); ProductionActions=0 }
 }
 
 Write-Host '=== ClaudeGuard 安装事务 ===' -ForegroundColor Cyan
@@ -146,6 +146,11 @@ if ($existing.Valid) {
 
 # 检查四根路径（不得是普通文件或重解析点）以及 CodeRoot 成员槽位
 try {
+    $codeHasFiles = (Test-Path -LiteralPath $normalized['CodeRoot'] -PathType Container) -and @(Get-ChildItem -LiteralPath $normalized['CodeRoot'] -File -Force -ErrorAction Stop).Count -gt 0
+    if (-not $existing.Valid -and $codeHasFiles -and -not $Execute) { throw 'CodeRoot contains files without a valid install binding; review recovery instead of overwriting' }
+    $trustNames = @('guard-settings.json','protected-claude.json','protected-firefox.json','protection-admission.json','admission-policy.json','guard-continuity-policy.json')
+    $trustHasFiles = @($trustNames | Where-Object { Test-Path -LiteralPath (Join-Path $normalized['TrustRoot'] $_) }).Count -gt 0
+    if (-not $existing.Valid -and $trustHasFiles -and -not $Execute) { throw 'TrustRoot contains manifests without a valid install binding; review recovery instead of overwriting' }
     foreach ($rk in @('CodeRoot','TrustRoot','StateRoot','UserDataRoot')) {
         if (Test-Path -LiteralPath $normalized[$rk]) {
             $ri = Get-Item -LiteralPath $normalized[$rk] -Force -ErrorAction Stop
@@ -181,6 +186,9 @@ if (-not $Execute) {
 
 # --- 5. 备份现有安装 ---
 $backupPath = $null
+$codeHasOrphanFiles = (Test-Path -LiteralPath $normalized['CodeRoot'] -PathType Container) -and @(Get-ChildItem -LiteralPath $normalized['CodeRoot'] -File -Force -ErrorAction Stop).Count -gt 0
+$trustHasOrphanFiles = @('guard-settings.json','protected-claude.json','protected-firefox.json','protection-admission.json','admission-policy.json','guard-continuity-policy.json' | Where-Object { Test-Path -LiteralPath (Join-Path $normalized['TrustRoot'] $_) }).Count -gt 0
+if ($codeHasOrphanFiles -or $trustHasOrphanFiles) { $backupNeeded = $true }
 if ($backupNeeded) {
     Write-Host ''
     Write-Host '--- 4. 备份现有安装 ---'
@@ -377,6 +385,10 @@ Write-Host '未修改：计划任务、快捷方式、代理、TUN、DNS、防�
 
 return [pscustomobject]@{
     Installed  = $true
+    Succeeded  = $true
+    Code       = 'code-and-binding-installed'
+    NeedsRecovery = $false
+    RollbackStatus = 'not-required'
     PackageId  = $package.Manifest.PackageId
     InstallId  = $binding.InstallId
     Generation = $binding.Generation

@@ -17,7 +17,13 @@
       "GuardRuntimeModuleHash": "GuardRuntime.ps1",
       "InstallBindingModuleHash": "InstallBinding.ps1",
       "FirefoxProxyModuleHash": "FirefoxProxy.ps1",
-      "ClaudeEntryModuleHash": "ClaudeEntry.ps1"
+      "ClaudeEntryModuleHash": "ClaudeEntry.ps1",
+      "GuardEntryQueryModuleHash": "GuardEntryQuery.ps1",
+      "GuardTaskControlModuleHash": "GuardTaskControl.ps1",
+      "GuardTrustPublisherModuleHash": "GuardTrustPublisher.ps1",
+      "GuardBoundaryQueryModuleHash": "GuardBoundaryQuery.ps1",
+      "GuardMaintenanceQueryModuleHash": "GuardMaintenanceQuery.ps1",
+      "GuardBoundaryEvidenceModuleHash": "GuardBoundaryEvidence.ps1"
     }
   },
   "Layer2": {
@@ -46,7 +52,21 @@
       "DashboardPaths.ps1",
       "DashboardNodes.ps1",
       "WebRTCProbe.ps1",
-      "ClaudeGuardWatchdogHost.exe"
+      "ClaudeGuardWatchdogHost.exe",
+      "GuardContracts.ps1",
+      "GuardStateStore.ps1",
+      "GuardModuleLoader.ps1",
+      "GuardCoordination.ps1",
+      "GuardQuery.ps1",
+      "GuardEntryQuery.ps1",
+      "GuardStateQuery.ps1",
+      "GuardProxyQuery.ps1",
+      "GuardTaskControl.ps1",
+      "GuardTrustPublisher.ps1",
+      "Get-DependencyEvidence.ps1",
+      "GuardBoundaryQuery.ps1",
+      "GuardMaintenanceQuery.ps1",
+      "GuardBoundaryEvidence.ps1"
     ],
     "Sources": [
       "ClaudeEntry.ps1",
@@ -82,7 +102,21 @@
       "DashboardWorker.ps1",
       "SwitcherUI.ps1",
       "Dashboard.xaml",
-      "ClaudeGuardWatchdogHost.exe"
+      "ClaudeGuardWatchdogHost.exe",
+      "GuardContracts.ps1",
+      "GuardStateStore.ps1",
+      "GuardModuleLoader.ps1",
+      "GuardCoordination.ps1",
+      "GuardQuery.ps1",
+      "GuardEntryQuery.ps1",
+      "GuardStateQuery.ps1",
+      "GuardProxyQuery.ps1",
+      "GuardTaskControl.ps1",
+      "GuardTrustPublisher.ps1",
+      "Get-DependencyEvidence.ps1",
+      "GuardBoundaryQuery.ps1",
+      "GuardMaintenanceQuery.ps1",
+      "GuardBoundaryEvidence.ps1"
     ]
   },
   "LegacyStateModules": {
@@ -120,7 +154,21 @@
       "DashboardProbe.ps1",
       "DashboardWorker.ps1",
       "SwitcherUI.ps1",
-      "ClaudeGuardWatchdogHost.exe"
+      "ClaudeGuardWatchdogHost.exe",
+      "GuardContracts.ps1",
+      "GuardStateStore.ps1",
+      "GuardModuleLoader.ps1",
+      "GuardCoordination.ps1",
+      "GuardQuery.ps1",
+      "GuardEntryQuery.ps1",
+      "GuardStateQuery.ps1",
+      "GuardProxyQuery.ps1",
+      "GuardTaskControl.ps1",
+      "GuardTrustPublisher.ps1",
+      "Get-DependencyEvidence.ps1",
+      "GuardBoundaryQuery.ps1",
+      "GuardMaintenanceQuery.ps1",
+      "GuardBoundaryEvidence.ps1"
     ]
   }
 }

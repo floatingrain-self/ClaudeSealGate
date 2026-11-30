@@ -369,11 +369,11 @@ function New-ClaudeServiceFullWorkerState([string]$Base,$Settings,[string]$CodeR
 }
 function Initialize-ClaudeServiceFullWorker($State,$Settings){
  Initialize-ClaudeServiceFullWorkerNative
- $sealMap=@{'SwitcherHealth.ps1'='SwitcherHealthModuleHash';'ClashProxy.ps1'='ClashModuleHash';'ClashService.ps1'='ClashServiceModuleHash'}
+ $sealMap=@{'GuardMaintenanceQuery.ps1'='GuardMaintenanceQueryModuleHash';'SwitcherHealth.ps1'='SwitcherHealthModuleHash';'ClashProxy.ps1'='ClashModuleHash';'ClashService.ps1'='ClashServiceModuleHash'}
  $getSProp={param($Obj,[string]$Key) if($null -eq $Obj){return $null}; if($Obj -is [System.Collections.IDictionary]){if($Obj.Contains($Key)){return $Obj[$Key]};return $null}; $p=$Obj.PSObject.Properties[$Key]; if($p){return $p.Value}; return $null}
- $enforce=(($null -ne (& $getSProp $Settings 'Mode')) -or ($null -ne (& $getSProp $Settings 'SwitcherHealthModuleHash')) -or ($null -ne (& $getSProp $Settings 'ClashModuleHash')) -or ($null -ne (& $getSProp $Settings 'ClashServiceModuleHash')))
+ $enforce=(($null -ne (& $getSProp $Settings 'Mode')) -or ($null -ne (& $getSProp $Settings 'GuardMaintenanceQueryModuleHash')) -or ($null -ne (& $getSProp $Settings 'SwitcherHealthModuleHash')) -or ($null -ne (& $getSProp $Settings 'ClashModuleHash')) -or ($null -ne (& $getSProp $Settings 'ClashServiceModuleHash')))
  $State.SettingsHash=(Get-FileHash -LiteralPath (Join-Path $State.TrustRoot 'guard-settings.json')).Hash
- $State.Files=@(foreach($name in @('SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1')){
+ $State.Files=@(foreach($name in @('GuardMaintenanceQuery.ps1','SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1')){
   $digest=(Get-FileHash -LiteralPath (Join-Path $State.CodeRoot $name)).Hash
   if($enforce){
    $exp=[string](& $getSProp $Settings $sealMap[$name])
@@ -385,7 +385,7 @@ function Initialize-ClaudeServiceFullWorker($State,$Settings){
 }
 function Get-ClaudeServiceFullWorkerInputStamp($State,[string]$ProxyStamp){
  $parts=@($ProxyStamp)
- $tr=if($State.PSObject.Properties['TrustRoot'] -and $State.TrustRoot){[string]$State.TrustRoot}else{[string]$State.Base}; $cr=if($State.PSObject.Properties['CodeRoot'] -and $State.CodeRoot){[string]$State.CodeRoot}else{[string]$State.Base}; foreach($name in @('guard-settings.json','SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1')){$dir=if($name -ceq 'guard-settings.json'){$tr}else{$cr}; $item=Get-Item -LiteralPath (Join-Path $dir $name) -ErrorAction Stop;$parts+=($name+':'+$item.LastWriteTimeUtc.Ticks+':'+$item.Length)}
+ $tr=if($State.PSObject.Properties['TrustRoot'] -and $State.TrustRoot){[string]$State.TrustRoot}else{[string]$State.Base}; $cr=if($State.PSObject.Properties['CodeRoot'] -and $State.CodeRoot){[string]$State.CodeRoot}else{[string]$State.Base}; foreach($name in @('guard-settings.json','GuardMaintenanceQuery.ps1','SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1')){$dir=if($name -ceq 'guard-settings.json'){$tr}else{$cr}; $item=Get-Item -LiteralPath (Join-Path $dir $name) -ErrorAction Stop;$parts+=($name+':'+$item.LastWriteTimeUtc.Ticks+':'+$item.Length)}
  $parts -join '|'
 }
 function Start-ClaudeServiceFullWorker($State,$Settings,[string]$Stamp){
@@ -400,7 +400,9 @@ function Start-ClaudeServiceFullWorker($State,$Settings,[string]$Stamp){
   try{
    $fileMap=@{};foreach($file in $files){$fileMap[[string]$file.Name]=[string]$file.Sha256;if((Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath (Join-Path $codeRoot $file.Name)).Hash -cne $file.Sha256){throw 'Worker source differs'}}
    if((Microsoft.PowerShell.Utility\Get-FileHash -LiteralPath (Join-Path $trustRoot 'guard-settings.json')).Hash -cne $settingsHash){throw 'Worker settings differ'}
-   $shPath=Join-Path $codeRoot 'SwitcherHealth.ps1';$shExp=if($fileMap.ContainsKey('SwitcherHealth.ps1')){$fileMap['SwitcherHealth.ps1']}else{''};if($shExp -cnotmatch '^[A-F0-9]{64}$'){throw 'Worker source differs'};$shSt=[IO.File]::Open($shPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);try{$sha=[Security.Cryptography.SHA256]::Create();try{$act=([BitConverter]::ToString($sha.ComputeHash($shSt))).Replace('-','')}finally{$sha.Dispose()};if($act -cne $shExp){throw 'Worker source differs'};. $shPath}finally{$shSt.Dispose()}
+   $preSettings=[IO.File]::ReadAllText((Join-Path $trustRoot 'guard-settings.json'),[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
+   $GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
+   $shPath=Join-Path $codeRoot 'SwitcherHealth.ps1';$shExp=if($fileMap.ContainsKey('SwitcherHealth.ps1')){$fileMap['SwitcherHealth.ps1']}else{''};if($shExp -cnotmatch '^[A-F0-9]{64}$'){throw 'Worker source differs'};$shSt=[IO.File]::Open($shPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);try{$sha=[Security.Cryptography.SHA256]::Create();try{$act=([BitConverter]::ToString($sha.ComputeHash($shSt))).Replace('-','')}finally{$sha.Dispose()};if($act -cne $shExp){throw 'Worker source differs'};. $shPath -MaintenanceTrustRoot $trustRoot}finally{$shSt.Dispose()}
    foreach($name in @('ClashProxy.ps1','ClashService.ps1')){$p=Join-Path $codeRoot $name;$exp=if($fileMap.ContainsKey($name)){$fileMap[$name]}else{''};$st=Open-ClaudeSealedModuleStream $p $exp -CaseSensitiveHash;try{. $p}finally{$st.Dispose()}}
    $settings=Read-SwitcherJson (Join-Path $trustRoot 'guard-settings.json')
    # Progress has its own PSRP stream; never mix it with a Full result or private values.

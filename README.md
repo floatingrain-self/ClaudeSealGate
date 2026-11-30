@@ -3,7 +3,8 @@
 面向 Windows 11 的本地安全守卫与受控代理边界工程，覆盖 **Claude Desktop**、**原生 Claude CLI** 与 **Firefox 专用网页入口** 的受保护启动、三层完整性封印、代理/TUN 出站边界核验、静默无窗看护与 Material 3 可视化面板。
 
 > **零私有数据声明**：本仓库仅提供可审计源码、构建/部署工具链与离线回归套件，**不包含**任何代理订阅、节点信息、凭据、本机准入清单或第三方运行二进制。所有本机配置与信任清单均须由部署者在本地自行生成与保管。  
-> 为保证与现役部署、封印契约及 402 项回归测试兼容，内部运行脚本、静默宿主文件名（`ClaudeGuardWatchdogHost.exe`）与计划任务默认名（`ClaudeBodyguard` / `ClaudeGuardWatchdog`）保留原标识。
+> **当前阶段说明**：本源码包不是可直接覆盖安装的发布包。目前已完成离线源码合规、平级构建、包完整性校验、32 组（488 项断言）离线行为回归与回环 HTTP 夹具验收；真实公网下载、第三方安装、生产环境防火墙/计划任务变更、生产重封与升级、登录重启及 Cowork VM 实机验收尚未执行（详见 [docs/validation.md](docs/validation.md) 与 [docs/publication.md](docs/publication.md)）。  
+> 为保证与现役部署、封印契约及 32 组回归测试兼容，内部运行脚本、静默宿主文件名（`ClaudeGuardWatchdogHost.exe`）与计划任务默认名（`ClaudeBodyguard` / `ClaudeGuardWatchdog`）保留原标识。
 
 ---
 
@@ -16,7 +17,7 @@
   - `CodeRoot`：只读核验脚本与静默宿主；
   - `TrustRoot`：策略、设置、批准清单与封印摘要；
   - `StateRoot`：安装绑定（`install-binding.json`）、心跳、日志、路由证明与跨会话实例锁（`.claude-admission.lock`）；
-  - `UserDataRoot`：受守卫托管的账户存档与备份等用户数据。
+  - `UserDataRoot`：受守卫托管的账户存档等用户数据（构建/安装备份存放在 `StateRoot\backup-*`，重封备份存放在 `TrustRoot\reseal-backup-*`）。
 - **三层封印级联与流锁定装载**  
   核心模块在读取流持锁（`FileShare.Read`）下先验 SHA-256 再装载；`scripts/Reseal.ps1` 将模块封印、清单摘要与准入门三层级联固化为默认只读预演（DRY-RUN）、写前自动备份与失败中断的原子事务。
 - **静默无窗看护与连续性恢复**  
@@ -31,7 +32,7 @@
 ```text
 src/ (分类源码 + C# 静默宿主源码)
    │
-   ├──► scripts/Build.ps1                  展开平级 runtime/（33 源映射文件）+ 编译宿主（共 34 文件）
+   ├──► scripts/Build.ps1                  展开平级 runtime/（47 源映射文件）+ 编译宿主（共 48 文件）
    │       │
    │       ├──► scripts/Test-Package.ps1   离线校验包完整性与宿主编译期绑定
    │       ├──► scripts/Stage.ps1 / Rollback.ps1   隔离副本暂存与撤销（仅作用于 .artifacts/）
@@ -48,10 +49,10 @@ src/ (分类源码 + C# 静默宿主源码)
 | `src/entry/` | 受保护启动入口（`Start-ClaudeProtected.ps1`、`Start-ClaudeFirefox.ps1`）、账号/诊断 CLI（`claude-switch.ps1`）与路由复验（`Verify-ClaudeClashRoute.ps1`） |
 | `src/updates/` | 人工审阅式保护更新规划与准入提交事务（`GuardEnrollment.ps1`、`Update-GuardProtection.ps1`） |
 | `src/ui/` | Material 3 浅/深双主题 WPF 面板（`SwitcherUI.ps1` / `Dashboard.xaml`）、路径解析（`DashboardPaths.ps1`）、YAML 节点编辑与后台探针 |
-| `config/` | 构建白名单（`source-map.json`）、三层封印契约（`seal-manifest.json`）、回归来源说明与示例配置（`examples/`） |
+| `config/` | 构建白名单（`source-map.json`）、三层封印契约（`seal-manifest.json`）、公开依赖目录（`dependency-sources.json`）、原因码目录（`reason-codes.json`）、回归来源说明与示例配置（`examples/`） |
 | `scripts/` | 源码合规扫描、构建、包校验、离线回归测试、隔离暂存、装配/安装与重封工具 |
-| `tests/` | 离线构建边界测试与行为回归套件（27 组 / 402 项断言） |
-| `docs/` | 部署前置条件、架构边界、验证口径、来源说明与公开检查清单 |
+| `tests/` | 离线构建边界测试与行为回归套件（当前 32 组 / 488 项断言；实测口径以最新本地回执为准） |
+| `docs/` | 部署前置条件、架构边界、验证口径、来源说明与开源发布合规清单；`governance/` 保存架构地图、ADR 与优化任务池 |
 
 ---
 
@@ -82,10 +83,10 @@ Set-Location D:\ClaudeSealGate
 # 2. 构建平级运行时与静默宿主（输出至 .artifacts\packages\<PackageId>\，不修改本机）
 $package = .\scripts\Build.ps1
 
-# 3. 校验产物全部 34 个文件摘要与宿主内嵌绑定
+# 3. 校验产物全部 48 个文件摘要与宿主内嵌绑定
 .\scripts\Test-Package.ps1 -PackagePath $package.PackagePath
 
-# 4. 运行全部 27 组 / 402 项离线回归测试（仅使用 .artifacts\suites\ 隔离目录，无公网请求）
+# 4. 运行全部 32 组离线回归测试（仅使用 .artifacts\suites\ 隔离目录，无公网请求）
 .\scripts\Test.ps1
 ```
 
@@ -97,7 +98,7 @@ $stage = .\scripts\Stage.ps1 -PackagePath $package.PackagePath
 .\scripts\Rollback.ps1 -StageId $stage.StageId
 ```
 
-> 说明：部分安全测试会创建隔离的本地目录联接（junction）以验证拒绝逻辑，请在允许创建联接的普通本地用户上下文中运行 `Test.ps1`；若工作目录含编辑器自动生成的 `.perch/` 临时目录，可参考 [scripts/Package-Atomic.ps1](scripts/Package-Atomic.ps1) 先暂存再运行。
+> 说明：部分安全测试会创建隔离的本地目录联接（junction）以验证拒绝逻辑，请在允许创建联接的普通本地用户上下文中运行 `Test.ps1`；若工作目录含本地临时暂存目录（如 `.perch/`），可参考 [scripts/Package-Atomic.ps1](scripts/Package-Atomic.ps1) 先隔离暂存再运行。
 
 ---
 
@@ -146,21 +147,28 @@ Remove-ItemProperty -Path $regPath -Name 'egressProxyPacUrl' -ErrorAction Silent
 }
 ```
 
-> 若在执行过 `Setup.ps1` 后才修改 `policies.json`，`protected-firefox.json` 记录的 `PolicyHash` 会过期，需要重跑 `.\scripts\Setup.ps1 -InstallRoot 'D:\cg' -Force -Execute` 与 `Reseal.ps1 -Apply` 重新计算。
+> 若在执行过 `Setup.ps1` 后才修改 `policies.json`，`protected-firefox.json` 记录的 `PolicyHash` 会过期，需要重跑 `.\scripts\Setup.ps1 -InstallRoot 'D:\cg' -Force -Execute` 与 `.\scripts\Reseal.ps1 -CodeRoot 'D:\cg\code' -TrustRoot 'D:\cg\trust' -Apply` 重新计算。
 
 ---
 
-### 步骤 2：预演并执行四根装配（`Setup.ps1`）
+### 步骤 2：检测、审阅计划并执行四根装配（`Setup.ps1`）
 
 ```powershell
-# 1) 只读预演：扫描本机组件并检查路径规划（不写磁盘、不改任务/防火墙）
-.\scripts\Setup.ps1 -InstallRoot 'D:\cg'
+# 1) 只读检测：不创建安装目录、不联网、不改任务/防火墙
+.\scripts\Setup.ps1 -Operation Detect -InstallRoot 'D:\cg'
 
-# 2) 确认无缺失关键项后，以管理员身份打开 64 位 Windows PowerShell 5.1 执行落盘装配：
-.\scripts\Setup.ps1 -InstallRoot 'D:\cg' -Execute
+# 2) 生成供审阅的计划；父目录需先存在，计划文件不得已存在
+.\scripts\Setup.ps1 -Operation Plan -InstallRoot 'D:\cg' -PlanPath 'D:\setup-plan.json'
+
+# 3) 或使用独立首次运行向导（下载与部署分别确认）
+.\scripts\SetupUI.ps1 -InstallRoot 'D:\cg'
 ```
 
-`Setup.ps1 -Execute` 会自动完成：
+默认 `config/dependency-sources.json` 只列官方资料，所有来源均为 `AutoInstallSupported=false`，因此缺失第三方软件先给手动步骤。只有审阅并固定具体版本、HTTPS 来源、大小、SHA256 和所需签名发布者后，才可显式批准下载。下载与部署是两个独立批准，旧 `Setup -Execute` 不会隐式联网。
+
+非交互下载/部署必须提供 `-ApprovalPath`（或精确 `-ApprovedPlanSha256`）与 `-Execute`。计划绑定用户、源码摘要、安装根和依赖状态；漂移即失效。缺依赖、取消、离线、哈希/签名失败均返回非零，不进入部署。
+
+`Setup.ps1 -Execute` 保留为**不联网**的兼容部署入口。新部署应使用已审阅计划，执行阶段会完成：
 - 生成互异、互不包含的四根：`D:\cg\code`、`D:\cg\trust`、`D:\cg\state`、`D:\cg\user`；
 - 扫描本机组件，在 `TrustRoot` 生成 `admission-policy.json`、`protected-claude.json`、`protected-firefox.json`、`protection-admission.json`、`guard-settings.json` 与 `guard-continuity-policy.json`；
 - 构建并安装运行时与静默宿主至 `CodeRoot`，并在 `StateRoot` 生成 `install-binding.json`；
@@ -179,7 +187,7 @@ Remove-ItemProperty -Path $regPath -Name 'egressProxyPacUrl' -ErrorAction Silent
 .\scripts\Reseal.ps1 -CodeRoot 'D:\cg\code' -TrustRoot 'D:\cg\trust' -Apply
 ```
 
-> 注意：不要手工用文本编辑器修改已封印后不再运行 `Reseal.ps1` 的清单或脚本，否则会触发 `Module seal differs` 或 `Manifest generation mismatch`。
+> 注意：封印后不要直接手工用文本编辑器修改清单或运行时脚本而不重新运行 `Reseal.ps1`，否则会触发 `Module seal differs` 或 `Manifest generation mismatch`。
 
 ---
 
@@ -366,9 +374,9 @@ $plan
 | 报错 / 状态码 | 常见原因 | 处理方式 |
 |---|---|---|
 | `The fixed Desktop proxy policy changed` | 未配置 `HKLM:\SOFTWARE\Policies\Claude\egressProxyUrl`，或与 `ProxyPort` 不一致，或残留 `egressProxyPacUrl` | 按“步骤 1.2”以管理员重建策略并移除 `egressProxyPacUrl` |
-| `Firefox 专用策略缺失或改变` | 缺少 `<Firefox>\distribution\policies.json`，或写入时间晚于 `Setup.ps1` 导致 `PolicyHash` 不一致 | 放置正确 `policies.json` 后重跑 `Setup.ps1 -Force -Execute` 或更新清单并 `Reseal.ps1 -Apply` |
+| `Firefox 专用策略缺失或改变` | 缺少 `<Firefox>\distribution\policies.json`，或写入时间晚于 `Setup.ps1` 导致 `PolicyHash` 不一致 | 放置正确 `policies.json` 后重跑 `Setup.ps1 -InstallRoot ... -Force -Execute` 或更新清单并 `Reseal.ps1 -CodeRoot ... -TrustRoot ... -Apply` |
 | `The guard heartbeat is not confirmed` | `\ClaudeBodyguard` 未启动、心跳超时，或与当前安装四根不匹配 | 启动 `\ClaudeBodyguard`，查看 `D:\cg\state\guard-heartbeat.json` 与 `bodyguard.log` |
-| `managed-script-changed` / `listener-binding-unverified` | 修改了 Clash `Script.js` 但未重新生成或重封 `ClashManagedScriptSha256`，或 Clash Verge 未重启加载脚本 | 重新应用 Clash 脚本并更新 `guard-settings.json` 哈希后执行 `Reseal.ps1 -Apply` |
+| `managed-script-changed` / `listener-binding-unverified` | 修改了 Clash `Script.js` 但未重新生成或重封 `ClashManagedScriptSha256`，或 Clash Verge 未重启加载脚本 | 重新应用 Clash 脚本并更新 `guard-settings.json` 哈希后执行 `Reseal.ps1 -CodeRoot ... -TrustRoot ... -Apply` |
 | `Upgrade admission refused` / `Claude executable changed` | Claude Desktop / CLI 或 Firefox 已自动升级，旧准入摘要失效 | 运行“运维 3”的 `Update-GuardProtection.ps1` `Preview` → `Apply` 流程 |
 | `coordination-busy` | 另一个启动/切换/升级事务正在持有 `.claude-admission.lock` | 等待前序入口事务或升级退出后重试 |
 | `Module seal differs` / `Manifest generation mismatch` | 直接手改了运行时 `.ps1` 或 `TrustRoot` 清单而未运行三层级联重封 | 运行 `Reseal.ps1 -CodeRoot ... -TrustRoot ... -Apply`（注意不要用无签名/未审阅代码覆盖） |
@@ -394,10 +402,13 @@ ClaudeSealGate 遵循**最小声明与显式失效关闭（Fail-Closed）**原�
 |---|---|
 | [docs/prerequisites.md](docs/prerequisites.md) | 外部依赖、`profiles/Script.js` 契约、私有状态清单与权限要求 |
 | [docs/architecture.md](docs/architecture.md) | 平级展开布局、模块依赖边界、可移植性范围与性能口径 |
-| [docs/validation.md](docs/validation.md) | 27 组离线回归覆盖项、离屏 UI 验证与已知未测边界 |
+| [docs/validation.md](docs/validation.md) | 32 组离线回归覆盖项、离屏 UI 验证与已知未测边界 |
 | [docs/source-provenance.md](docs/source-provenance.md) | 源码映射、原始摘要保留策略与静默宿主构建说明 |
-| [docs/publication.md](docs/publication.md) | 对外开源前的合规与隐私审查清单 |
+| [docs/publication.md](docs/publication.md) | 开源发布边界、敏感信息排除与提交审查清单 |
+| [docs/governance/README.md](docs/governance/README.md) | 架构治理工作台、状态所有权地图、ADR 决策记录（ADR-0001–0006）与任务池 |
+| [config/README.md](config/README.md) | 构建白名单、三层封印、公开依赖目录、原因码与示例配置说明 |
 | [CHANGELOG.md](CHANGELOG.md) | 详细版本演进与安全加固变更记录 |
+| [AGENTS.md](AGENTS.md) | 贡献者与自动化工具开发、编码与验证约束 |
 
 ---
 

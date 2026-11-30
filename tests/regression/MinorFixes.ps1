@@ -7,16 +7,15 @@ $projRoot=$script:CGProjectRoot
 $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 
 $sid=('S-1-'+'5-21-'+'1111111111-2222222222-3333333333-1001')
 
 # --- MIN-01: GuardContext drive root handling, case-insensitive containment, physical check, Mode in digest ---
-Check 'MIN-01: GuardContext handles drive roots, case-insensitive containment, and Mode in BindingDigest' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-01: GuardContext handles drive roots, case-insensitive containment, and Mode in BindingDigest' {
     . (Join-Path $Source 'GuardContext.ps1')
     $sysDrive = $env:SystemDrive.Substring(0,1).ToUpperInvariant() + ':\'
     $rCanon = Test-CGPlainAbsolutePath $sysDrive 'DriveRoot'
@@ -51,7 +50,7 @@ Check 'MIN-01: GuardContext handles drive roots, case-insensitive containment, a
 }
 
 # --- MIN-02: InstallBinding strict integer Schema, path/nesting checks, ExpectedOwnerSid & StateRoot reparse check ---
-Check 'MIN-02: InstallBinding rejects non-int Schema/bad paths/nesting and checks StateRoot reparse on read' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-02: InstallBinding rejects non-int Schema/bad paths/nesting and checks StateRoot reparse on read' {
     . (Join-Path $Source 'InstallBinding.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     $c2=New-IsoDir 'm02-c'; $t2=New-IsoDir 'm02-t'; $s2=New-IsoDir 'm02-s'; $u2=New-IsoDir 'm02-u'
@@ -94,7 +93,7 @@ Check 'MIN-02: InstallBinding rejects non-int Schema/bad paths/nesting and check
 }
 
 # --- MIN-03: claude-bodyguard try/finally exit flow & GuardRouteRecovery Attempts reset ---
-Check 'MIN-03: bodyguard clears catch state/rescan delay and GuardRouteRecovery resets Attempts' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-03: bodyguard clears catch state/rescan delay and GuardRouteRecovery resets Attempts' {
     $bgRaw=[IO.File]::ReadAllText((Join-Path $Source 'claude-bodyguard.ps1'),[Text.Encoding]::UTF8)
     $tokens=$null;$errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'claude-bodyguard.ps1'),[ref]$tokens,[ref]$errors)
@@ -106,6 +105,7 @@ Check 'MIN-03: bodyguard clears catch state/rescan delay and GuardRouteRecovery 
     $rescanIfs=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.IfStatementAst] -and $n.Extent.Text -match '\$boundaryRescanImmediate\s*=\s*\$true'},$true))
     Assert ($rescanIfs.Count -ge 1) 'claude-bodyguard missing $boundaryRescanImmediate=$true branch'
 
+    . (Join-Path $Source 'GuardBoundaryQuery.ps1')
     . (Join-Path $Source 'GuardBoundary.ps1')
     $nowB=[datetime]::UtcNow
     $bHash=('A'*64)
@@ -134,7 +134,7 @@ Check 'MIN-03: bodyguard clears catch state/rescan delay and GuardRouteRecovery 
 }
 
 # --- MIN-04: Get-StunPublicIP RFC5389 header, msg type, cookie, txn & bounds checks (loopback) ---
-Check 'MIN-04: Get-StunPublicIP enforces RFC5389 framing on local loopback UDP' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-04: Get-StunPublicIP enforces RFC5389 framing on local loopback UDP' {
     if(-not ('CGStunLoopback' -as [type])){
         Add-Type -TypeDefinition @'
 using System;
@@ -216,7 +216,7 @@ public sealed class CGStunLoopback : IDisposable {
 }
 
 # --- MIN-05 & MIN-06: Case-sensitive Chains and proxies/GLOBAL property lookups ---
-Check 'MIN-05 & MIN-06: Route proof chains and Clash proxies lookups are case-sensitive' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-05 & MIN-06: Route proof chains and Clash proxies lookups are case-sensitive' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'ClashProxy.ps1')
     . (Join-Path $Source 'ClashService.ps1')
@@ -245,13 +245,14 @@ Check 'MIN-05 & MIN-06: Route proof chains and Clash proxies lookups are case-se
 }
 
 # --- MIN-07 & MIN-08: WebRTCProbe browser HasExited/Dispose & FirefoxProxy case-sensitive ClashModuleHash ---
-Check 'MIN-07 & MIN-08: WebRTCProbe checks HasExited/Dispose and FirefoxProxy checks uppercase hex' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-07 & MIN-08: WebRTCProbe checks HasExited/Dispose and FirefoxProxy checks uppercase hex' {
     $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $csc=Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     Assert (Test-Path -LiteralPath $csc -PathType Leaf) 'Missing 64-bit csc.exe'
     $w08=New-IsoDir 'm08-probe'; $run08=New-IsoDir 'm08-run'; $pf08=New-IsoDir 'm08-pf'
     Copy-Item -LiteralPath (Join-Path $Source 'WebRTCProbe.ps1') -Destination $w08 -Force
     Copy-Item -LiteralPath (Join-Path $Source 'DashboardModel.ps1') -Destination $w08 -Force
+    Copy-Item -LiteralPath (Join-Path $Source 'DashboardPanelModel.ps1') -Destination $w08 -Force
     $edgeDir=Join-Path $pf08 'Microsoft\Edge\Application'; New-Item -ItemType Directory -Path $edgeDir -Force|Out-Null
     $stub08Cs=Join-Path $w08 'FastExitEdge.cs'; $edge08Exe=Join-Path $edgeDir 'msedge.exe'
     [IO.File]::WriteAllText($stub08Cs,'class FastExitEdge { static int Main() { return 0; } }',(New-Object Text.UTF8Encoding($false)))
@@ -278,7 +279,7 @@ Check 'MIN-07 & MIN-08: WebRTCProbe checks HasExited/Dispose and FirefoxProxy ch
 }
 
 # --- MIN-09: GuardEnrollment Read-ClaudeUpgradeMaintenance TrimEnd consistency ---
-Check 'MIN-09: GuardEnrollment tolerates trailing backslash difference in StateRoot vs Base' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-09: GuardEnrollment tolerates trailing backslash difference in StateRoot vs Base' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardEnrollment.ps1')
     $mState=New-IsoDir 'm09-state'
@@ -294,7 +295,7 @@ Check 'MIN-09: GuardEnrollment tolerates trailing backslash difference in StateR
 }
 
 # --- MIN-10 & MIN-11: GuardContinuity timing sum, Unspecified timestamps, QuietHost Tail lock/NormRoot/FNF retry ---
-Check 'MIN-10 & MIN-11: Continuity rejects Unspecified timestamps & budget overflow; QuietHost hardened' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-10 & MIN-11: Continuity rejects Unspecified timestamps & budget overflow; QuietHost hardened' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardContinuity.ps1')
     $d=New-IsoDir 'm10-inst'
@@ -341,12 +342,17 @@ Check 'MIN-10 & MIN-11: Continuity rejects Unspecified timestamps & budget overf
 }
 
 # --- MIN-12: DashboardProbe Read-ClientLanguage empty env safety & SwitcherUI Begin-Action/Refresh-Logs ---
-Check 'MIN-12: Read-ClientLanguage handles empty APPDATA/LOCALAPPDATA and SwitcherUI hardens Begin-Action' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-12: Read-ClientLanguage handles empty APPDATA/LOCALAPPDATA and SwitcherUI hardens Begin-Action' {
     $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     foreach($fname in @('DashboardPanelProbe.ps1','DashboardProbe.ps1')){
         $t=$null;$e=$null
         $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source $fname),[ref]$t,[ref]$e)
         Assert (@($e).Count -eq 0) ($fname+' parse error')
+        if($fname -ceq 'DashboardProbe.ps1'){
+            $forward=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.InvocationOperator -eq [Management.Automation.Language.TokenKind]::Ampersand},$true)|Where-Object {$_.Extent.Text -match 'DashboardPanelProbe\.ps1'})
+            Assert ($forward.Count -eq 1) 'Legacy probe must delegate to the canonical panel probe'
+            continue
+        }
         $fn=@($ast.FindAll({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -ceq 'Read-ClientLanguage'},$true))[0]
         Assert ($null -ne $fn) ($fname+' missing Read-ClientLanguage')
         . ([scriptblock]::Create($fn.Extent.Text))
@@ -359,6 +365,7 @@ Check 'MIN-12: Read-ClientLanguage handles empty APPDATA/LOCALAPPDATA and Switch
     }
     $m12Ui=New-IsoDir 'm12-ui'
     Get-ChildItem -LiteralPath $Source -File|Copy-Item -Destination $m12Ui -Force
+    [IO.File]::WriteAllText((Join-Path $m12Ui 'guard-settings.json'),([pscustomobject]@{GuardMaintenanceQueryModuleHash=(Get-FileHash -LiteralPath (Join-Path $m12Ui 'GuardMaintenanceQuery.ps1') -Algorithm SHA256).Hash}|ConvertTo-Json -Compress),(New-Object Text.UTF8Encoding($false)))
     New-Item -ItemType Directory -Path (Join-Path $m12Ui 'bodyguard.log') -Force|Out-Null
     $snap12=$SnapshotPath
     if(-not $snap12 -or -not (Test-Path -LiteralPath $snap12 -PathType Leaf)){
@@ -387,7 +394,7 @@ Check 'MIN-12: Read-ClientLanguage handles empty APPDATA/LOCALAPPDATA and Switch
 }
 
 # --- MIN-13 & MIN-14: Setup.ps1 path/FinalPath/trust-manifests-exist/ModuleHashes/task fallback & GuardEnrollment/Health TaskName ---
-Check 'MIN-13 & MIN-14: Setup.ps1, GuardEnrollment, and SwitcherHealth close remaining minor gaps' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'MIN-13 & MIN-14: Setup.ps1, GuardEnrollment, and SwitcherHealth close remaining minor gaps' {
     $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardEnrollment.ps1')
@@ -422,7 +429,7 @@ Check 'MIN-13 & MIN-14: Setup.ps1, GuardEnrollment, and SwitcherHealth close rem
 
     $instExist=Join-Path $sRoot13 'inst-exist'; New-Item -ItemType Directory -Path (Join-Path $instExist 'trust') -Force|Out-Null
     [IO.File]::WriteAllText((Join-Path $instExist 'trust\guard-settings.json'),'{"Schema":1}',(New-Object Text.UTF8Encoding($false)))
-    $setupScript=Join-Path $projRoot 'scripts\Setup.ps1'
+    $setupScript=Join-Path $projRoot 'scripts\Setup.Legacy.ps1'
     $setupDrv=Join-Path $sRoot13 'drv-setup.ps1'
     $longInst=Join-Path $sRoot13 (('p'*80)+'\'+('q'*80)+'\'+('r'*60))
     [IO.File]::WriteAllText($setupDrv,@"
@@ -444,7 +451,4 @@ function Get-Service{ param([string]`$Name) throw 'no svc' }
     Assert ($sObj.Long -ceq 'path-too-long' -and $sObj.Exist -ceq 'trust-manifests-exist') ('Setup MIN-14 failed: '+$sJson)
 }
 
-$result=[pscustomobject]@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();ProductionActions=0;PublicRequests=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={@($_.Assertions).Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{ProductionActions=0;PublicRequests=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

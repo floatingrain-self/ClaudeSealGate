@@ -6,9 +6,8 @@ $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 $projRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $results=New-Object Collections.Generic.List[object]
-function Assert($Value,[string]$Text){if(-not $Value){throw $Text}}
-function Check([string]$Name,[scriptblock]$Body){try{& $Body;$results.Add(@{Name=$Name;Passed=$true})}catch{$results.Add(@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 
 function New-IsolatedDir([string]$Name){
     $d=Join-Path $OutputRoot ($Name+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
@@ -21,14 +20,12 @@ function Get-FileSha256([string]$Path){
 }
 
 # --- IMP-02: bodyguard mutex key derives from StateRoot + InstallId ---
-Check 'IMP-02: bodyguard mutex key derives from Context StateRoot and InstallId' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-02: bodyguard mutex key derives from Context StateRoot and InstallId' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     $mCode=New-IsolatedDir 'i02-c'; $mTrust=New-IsolatedDir 'i02-t'; $mState=New-IsolatedDir 'i02-s'; $mUser=New-IsolatedDir 'i02-u'
-    foreach($n in @('claude-bodyguard.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $mCode $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $mCode $n) -Force
     $b02=New-CGInstallBinding -CodeRoot $mCode -TrustRoot $mTrust -StateRoot $mState -UserDataRoot $mUser -ReleaseId 'r02' -PackageId ('e'*32)
     $null=Write-CGInstallBinding -StateRoot $mState -Binding $b02
     $ctx02=(New-ClaudeGuardBootstrapContext -CodeRoot $mCode -TrustRoot $mTrust -StateRoot $mState -UserDataRoot $mUser -InstallBinding $b02).Context
@@ -38,8 +35,10 @@ Check 'IMP-02: bodyguard mutex key derives from Context StateRoot and InstallId'
         GuardRuntimeModuleHash=(Get-FileSha256 (Join-Path $mCode 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-FileSha256 (Join-Path $mCode 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-FileSha256 (Join-Path $mCode 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-FileSha256 (Join-Path $mCode 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Get-FileSha256 (Join-Path $mCode 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=(Get-FileSha256 (Join-Path $mCode 'ClaudeEntry.ps1'))
+        GuardEntryQueryModuleHash=(Get-FileSha256 (Join-Path $mCode 'GuardEntryQuery.ps1'))
     }|ConvertTo-Json -Depth 6),(New-Object Text.UTF8Encoding($false)))
 
     $sha=[Security.Cryptography.SHA256]::Create()
@@ -82,7 +81,7 @@ Check 'IMP-02: bodyguard mutex key derives from Context StateRoot and InstallId'
 }
 
 # --- IMP-05: Write-ClaudeGuardHeartbeat preserves IDictionary HealthScope and Extra ---
-Check 'IMP-05: Write-ClaudeGuardHeartbeat keeps Hashtable HealthScope and Extra' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-05: Write-ClaudeGuardHeartbeat keeps Hashtable HealthScope and Extra' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
@@ -106,7 +105,7 @@ Check 'IMP-05: Write-ClaudeGuardHeartbeat keeps Hashtable HealthScope and Extra'
 }
 
 # --- IMP-06: CGMembers completeness and guard-continuity-policy placement ---
-Check 'IMP-06: CGMembers classifies policy in Trust and includes all runtime/state members' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-06: CGMembers classifies policy in Trust and includes all runtime/state members' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     $c=New-IsolatedDir 'i06-c'; $t=New-IsolatedDir 'i06-t'; $s=New-IsolatedDir 'i06-s'; $u=New-IsolatedDir 'i06-u'
@@ -126,7 +125,7 @@ Check 'IMP-06: CGMembers classifies policy in Trust and includes all runtime/sta
 }
 
 # --- IMP-07: Start-ClaudeProtectedDesktop rejects ambiguous multiple claude.exe entries ---
-Check 'IMP-07: Start-ClaudeProtectedDesktop refuses ambiguous multiple Desktop claude.exe entries' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-07: Start-ClaudeProtectedDesktop refuses ambiguous multiple Desktop claude.exe entries' {
     $subOut=& $native -NoProfile -NonInteractive -Command ("
         `$ErrorActionPreference='Stop'
         . '" + (Join-Path $Source 'ClaudeEntry.ps1') + "'
@@ -140,7 +139,7 @@ Check 'IMP-07: Start-ClaudeProtectedDesktop refuses ambiguous multiple Desktop c
 }
 
 # --- IMP-08: Get-ClaudeClashConfigSpec listener parsing order and nested list isolation ---
-Check 'IMP-08: Get-ClaudeClashConfigSpec handles arbitrary first key, detects port conflict, and ignores sibling nested list' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-08: Get-ClaudeClashConfigSpec handles arbitrary first key, detects port conflict, and ignores sibling nested list' {
     . (Join-Path $Source 'ClashProxy.ps1')
     $s=[pscustomobject]@{ClashServiceMode=$true;ClashListenerName='ClaudeGuard';ProxyPort=17897;ClashGroupName='CG'}
 
@@ -187,7 +186,7 @@ rules:
 }
 
 # --- IMP-09: Save-ClaudeServiceRouteProof creates parent dir & rejects reparse point ---
-Check 'IMP-09: Save-ClaudeServiceRouteProof creates missing parent directory and rejects reparse ancestor' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-09: Save-ClaudeServiceRouteProof creates missing parent directory and rejects reparse ancestor' {
     . (Join-Path $Source 'ClashService.ps1')
     $pRoot=New-IsolatedDir 'i09-proof'
     $script:Imp09ProofPath=Join-Path $pRoot 'nested\dir\clash-route-proof.json'
@@ -206,7 +205,7 @@ Check 'IMP-09: Save-ClaudeServiceRouteProof creates missing parent directory and
 }
 
 # --- IMP-10: claude-switch.ps1 Known Folder checks & empty lastip guard ---
-Check 'IMP-10: claude-switch enforces Known Folders and safe empty-text guards' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-10: claude-switch enforces Known Folders and safe empty-text guards' {
     $d10=New-IsolatedDir 'i10-kf'
     Copy-Item -LiteralPath (Join-Path $Source 'claude-switch.ps1') -Destination (Join-Path $d10 'claude-switch.ps1') -Force
     $psi=New-Object Diagnostics.ProcessStartInfo
@@ -225,11 +224,9 @@ Check 'IMP-10: claude-switch enforces Known Folders and safe empty-text guards' 
 }
 
 # --- IMP-11: Start-ClaudeProtected forwards -v / -r / -b to Claude CLI without prefix hijack ---
-Check 'IMP-11: Start-ClaudeProtected prevents PowerShell prefix matching on -v -r -b flags' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-11: Start-ClaudeProtected prevents PowerShell prefix matching on -v -r -b flags' {
     $i11Dir=New-IsolatedDir 'i11-single'
-    foreach($n in @('Start-ClaudeProtected.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $i11Dir $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $i11Dir $n) -Force
     $captureFile=Join-Path $i11Dir 'captured-cli-args.json'
     $stubEntry=@"
 function Test-ClaudeEntryLaunch{
@@ -252,6 +249,7 @@ function New-ClaudeCliProcessInfo([string]`$Executable,[string[]]`$Arguments,`$E
         GuardRuntimeModuleHash=(Get-FileSha256 (Join-Path $i11Dir 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-FileSha256 (Join-Path $i11Dir 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-FileSha256 (Join-Path $i11Dir 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-FileSha256 (Join-Path $i11Dir 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Get-FileSha256 (Join-Path $i11Dir 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=(Get-FileSha256 (Join-Path $i11Dir 'ClaudeEntry.ps1'))
     })
@@ -266,19 +264,19 @@ function New-ClaudeCliProcessInfo([string]`$Executable,[string[]]`$Arguments,`$E
 }
 
 # --- IMP-12: Start-ClaudeFirefox verifies ClaudeEntry/GuardBoundary seals and uses Boundary helpers ---
-Check 'IMP-12: Start-ClaudeFirefox pins ClaudeEntry & GuardBoundary and delegates to Get-ClaudeBoundaryRuleStates' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-12: Start-ClaudeFirefox pins ClaudeEntry & GuardBoundary and delegates to Get-ClaudeBoundaryRuleStates' {
     $c12Dir=New-IsolatedDir 'i12-single'
-    foreach($n in @('Start-ClaudeFirefox.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','ClaudeEntry.ps1','GuardBoundary.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c12Dir $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c12Dir $n) -Force
     . (Join-Path $Source 'SwitcherHealth.ps1')
     Write-SwitcherJson (Join-Path $c12Dir 'guard-settings.json') ([pscustomobject]@{
         GuardContextModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'GuardMaintenanceQuery.ps1'))
         ClaudeEntryModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'ClaudeEntry.ps1'))
         BoundaryModuleHash=('0'*64)
+        GuardBoundaryQueryModuleHash=(Get-FileSha256 (Join-Path $c12Dir 'GuardBoundaryQuery.ps1'))
     })
     $savedEap=$ErrorActionPreference; $ErrorActionPreference='Continue'
     try{
@@ -289,7 +287,7 @@ Check 'IMP-12: Start-ClaudeFirefox pins ClaudeEntry & GuardBoundary and delegate
 }
 
 # --- IMP-13: Update-GuardProtection skips Restore-ClaudeUpgradeMaintenance when gate is not active ---
-Check 'IMP-13: Update-GuardProtection skips guard restart in finally if protection-admission stays pending' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-13: Update-GuardProtection skips guard restart in finally if protection-admission stays pending' {
     $d13=New-IsolatedDir 'i13-pend'
     $trust13=$d13
     $gatePath=Join-Path $trust13 'protection-admission.json'
@@ -330,7 +328,7 @@ try {} finally $($tryStmt.Finally.Extent.Text)
 }
 
 # --- IMP-14: GuardContinuity under StrictMode handles missing maintenance and empty/null Beat ---
-Check 'IMP-14: GuardContinuity survives StrictMode on missing maintenance and {} or null heartbeats' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-14: GuardContinuity survives StrictMode on missing maintenance and {} or null heartbeats' {
     $out=& $native -NoProfile -NonInteractive -Command ("
         `$ErrorActionPreference='Stop'
         Set-StrictMode -Version 2.0
@@ -354,20 +352,10 @@ Check 'IMP-14: GuardContinuity survives StrictMode on missing maintenance and {}
 }
 
 # --- Batch2A-Scope: sealed module loaders expose imported functions in caller scope ---
-Check 'Batch2A-Scope: sealed module loaders expose imported functions in caller scope' {
+Invoke-CGRegressionCase -Rows $results -Name 'Batch2A-Scope: sealed module loaders expose imported functions in caller scope' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     $sDir=New-IsolatedDir 'i2a-scope'
-    $allFiles=@(
-        'GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1',
-        'FirefoxProxy.ps1','ClaudeEntry.ps1','GuardBoundary.ps1','GuardAdmission.ps1',
-        'GuardEnrollment.ps1','GuardContinuity.ps1','ClashProxy.ps1','ClashService.ps1',
-        'GuardRouteRecovery.ps1','Set-GuardMaintenance.ps1','claude-switch.ps1',
-        'Update-GuardProtection.ps1','Watch-ClaudeGuard.ps1','Start-ClaudeFirefox.ps1',
-        'claude-bodyguard.ps1'
-    )
-    foreach($n in $allFiles){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $sDir $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $sDir -Force
 
     $baseNorm=[IO.Path]::GetFullPath($sDir).TrimEnd('\')
     $policyObj=[pscustomobject]@{
@@ -382,7 +370,7 @@ Check 'Batch2A-Scope: sealed module loaders expose imported functions in caller 
     $policyPath=Join-Path $sDir 'guard-continuity-policy.json'
     Write-SwitcherJson $policyPath $policyObj
 
-    $contSources=@('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','claude-bodyguard.ps1') | ForEach-Object {
+    $contSources=@('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','GuardContracts.ps1','GuardStateStore.ps1','GuardModuleLoader.ps1','GuardCoordination.ps1','GuardQuery.ps1','GuardStateQuery.ps1','GuardMaintenanceQuery.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','claude-bodyguard.ps1') | ForEach-Object {
         [pscustomobject]@{Name=$_; Hash=(Get-FileSha256 (Join-Path $sDir $_))}
     }
     Write-SwitcherJson (Join-Path $sDir 'protected-claude.json') ([pscustomobject]@{ Sources=@($contSources) })
@@ -394,9 +382,14 @@ Check 'Batch2A-Scope: sealed module loaders expose imported functions in caller 
         GuardRuntimeModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-FileSha256 (Join-Path $sDir 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-FileSha256 (Join-Path $sDir 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Get-FileSha256 (Join-Path $sDir 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=(Get-FileSha256 (Join-Path $sDir 'ClaudeEntry.ps1'))
+        GuardEntryQueryModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardEntryQuery.ps1'))
+        GuardTaskControlModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardTaskControl.ps1'))
+        GuardTrustPublisherModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardTrustPublisher.ps1'))
         BoundaryModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardBoundaryQuery.ps1'))
         AdmissionModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardAdmission.ps1'))
         EnrollmentModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardEnrollment.ps1'))
         ContinuityModuleHash=(Get-FileSha256 (Join-Path $sDir 'GuardContinuity.ps1'))
@@ -433,9 +426,7 @@ Check 'Batch2A-Scope: sealed module loaders expose imported functions in caller 
 
         # 4) Watch-ClaudeGuard.ps1 using isolated dir without continuity policy so it enters Invoke-ClaudeContinuityOnce and stops safely before Get-ScheduledTask
         $wDir=New-IsolatedDir 'i2a-watch'
-        foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1')){
-            Copy-Item -LiteralPath (Join-Path $sDir $n) -Destination (Join-Path $wDir $n) -Force
-        }
+        Get-ChildItem -LiteralPath $sDir -File -Filter '*.ps1' | Copy-Item -Destination $wDir -Force
         Copy-Item -LiteralPath (Join-Path $sDir 'guard-settings.json') -Destination (Join-Path $wDir 'guard-settings.json') -Force
         $wRaw=& $native -NoProfile -NonInteractive -File (Join-Path $wDir 'Watch-ClaudeGuard.ps1') -Base $wDir 2>&1
         $wOut=($wRaw -join "`n")
@@ -460,7 +451,4 @@ Check 'Batch2A-Scope: sealed module loaders expose imported functions in caller 
     }finally{$ErrorActionPreference=$savedEap}
 }
 
-$summary=[pscustomobject]@{Tag=$Tag;Passed=(@($results|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$results.ToArray()}
-$summary|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$summary|Select-Object Tag,Passed,@{n='Count';e={$results.Count}}|ConvertTo-Json -Compress
-if(-not $summary.Passed){$results|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $results.ToArray() -Depth 8

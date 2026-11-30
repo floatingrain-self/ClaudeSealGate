@@ -130,9 +130,7 @@ Check 'IMP-16: QuietHost and GuardContinuity enforce ancestor, .previous, and hi
     Assert ($pJunc.ExitCode -ne 0 -and -not (Test-Path -LiteralPath (Join-Path $s16Real 'sub'))) ('QuietHost traversed junction ancestor: exit='+$pJunc.ExitCode)
 
     $c16=New-IsolatedDir 'i16-maint'
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','claude-bodyguard.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c16 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c16 $n) -Force
     . (Join-Path $Source 'SwitcherHealth.ps1')
     . (Join-Path $Source 'GuardContinuity.ps1')
     $taskXml='<Task xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task"><Settings><Enabled>true</Enabled></Settings></Task>'
@@ -145,7 +143,7 @@ Check 'IMP-16: QuietHost and GuardContinuity enforce ancestor, .previous, and hi
     }
     $polPath=Join-Path $c16 'guard-continuity-policy.json'
     Write-SwitcherJson $polPath $pol
-    $srcs=@('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','claude-bodyguard.ps1')|ForEach-Object {
+    $srcs=@('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','GuardContracts.ps1','GuardStateStore.ps1','GuardModuleLoader.ps1','GuardCoordination.ps1','GuardQuery.ps1','GuardStateQuery.ps1','GuardMaintenanceQuery.ps1','GuardContinuity.ps1','Watch-ClaudeGuard.ps1','Set-GuardMaintenance.ps1','claude-bodyguard.ps1')|ForEach-Object {
         [pscustomobject]@{Name=$_; Hash=(Get-FileHash -LiteralPath (Join-Path $c16 $_) -Algorithm SHA256).Hash}
     }
     Write-SwitcherJson (Join-Path $c16 'protected-claude.json') ([pscustomobject]@{Sources=@($srcs)})
@@ -210,6 +208,7 @@ Check 'IMP-17: Enter-ClaudeAdmissionLock enforces per-StateRoot cross-process lo
 Check 'IMP-21: SwitcherUI Card mode marks only CheckId pending and preserves prerequisite cards on launch failure' {
     $fix=New-IsolatedDir 'i21-ui'
     Get-ChildItem -LiteralPath $Source -File|Copy-Item -Destination $fix
+    [IO.File]::WriteAllText((Join-Path $fix 'guard-settings.json'),([pscustomobject]@{GuardMaintenanceQueryModuleHash=(Get-FileHash -LiteralPath (Join-Path $fix 'GuardMaintenanceQuery.ps1') -Algorithm SHA256).Hash}|ConvertTo-Json -Compress),(New-Object Text.UTF8Encoding($false)))
     $body=[IO.File]::ReadAllText((Join-Path $fix 'SwitcherUI.ps1'),[Text.Encoding]::UTF8)
     $body=$body.Replace('$win.Show();', '$win.WindowStartupLocation="Manual";$win.ShowActivated=$false;$win.ShowInTaskbar=$false;$win.Left=-32000;$win.Top=-32000;$win.Show();')
     $driver=@'
@@ -325,6 +324,7 @@ Check 'IMP-23: New-DashboardPaths rejects partial, case-duplicate, nested, and j
 Check 'IMP-24: SwitcherUI Read-Job catches terminal snapshot completed within identical LastWriteTimeUtc.Ticks' {
     $fix=New-IsolatedDir 'i24-ui'
     Get-ChildItem -LiteralPath $Source -File|Copy-Item -Destination $fix
+    [IO.File]::WriteAllText((Join-Path $fix 'guard-settings.json'),([pscustomobject]@{GuardMaintenanceQueryModuleHash=(Get-FileHash -LiteralPath (Join-Path $fix 'GuardMaintenanceQuery.ps1') -Algorithm SHA256).Hash}|ConvertTo-Json -Compress),(New-Object Text.UTF8Encoding($false)))
     $body=[IO.File]::ReadAllText((Join-Path $fix 'SwitcherUI.ps1'),[Text.Encoding]::UTF8)
     $body=$body.Replace('$win.Show();', '$win.WindowStartupLocation="Manual";$win.ShowActivated=$false;$win.ShowInTaskbar=$false;$win.Left=-32000;$win.Top=-32000;$win.Show();')
     $driver=@'
@@ -376,9 +376,7 @@ Check 'IMP-25: Incremental Full check never reuses guard record' {
     Assert ($ids -notcontains 'guard' -and $ids -contains 'timezone') ('guard unexpectedly reused: '+($ids -join ','))
 
     $p25=New-IsolatedDir 'i25-probe'
-    foreach($n in @('DashboardPanelModel.ps1','DashboardPaths.ps1','DashboardPanelProbe.ps1','DashboardWorker.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $p25 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $p25 $n) -Force
     [IO.File]::WriteAllText((Join-Path $p25 'SwitcherHealth.ps1'),@'
 function Read-SwitcherJson([string]$Path){ [IO.File]::ReadAllText($Path,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json }
 function Get-GuardStatus($Base){ [pscustomobject]@{code='fail';detail='live-guard-fail';Heartbeat=$null} }
@@ -404,9 +402,7 @@ function Get-ProxyHealth($Settings,$TrustRoot=''){ [pscustomobject]@{Healthy=$fa
 # --- IMP-26: Cancel waits briefly for DashboardRtcProbe cleanup & skips Put 'webrtc' ---
 Check 'IMP-26: Cancelling probe waits for RTC child profile cleanup and skips partial Put webrtc' {
     $pDir=New-IsolatedDir 'i26-probe'
-    foreach($n in @('DashboardPanelModel.ps1','DashboardPaths.ps1','DashboardPanelProbe.ps1','DashboardWorker.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $pDir $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $pDir $n) -Force
     Add-Content -LiteralPath (Join-Path $pDir 'DashboardPanelModel.ps1') -Value "`nfunction Get-DashboardProbeIds([string]`$CheckId){ @('guard','core','tun','routes','webrtc') }" -Encoding UTF8
     [IO.File]::WriteAllText((Join-Path $pDir 'SwitcherHealth.ps1'),@'
 function Read-SwitcherJson([string]$Path){ [pscustomobject]@{Mode='v2rayN';ProxyPort=17897;TunName='tun0'} }

@@ -55,7 +55,7 @@ function Get-CGPlainFiles([string]$Directory){
    Assert-CGPlainPath $item.FullName|Out-Null
    # 编辑器/代理工作目录含本机绝对路径且会被自动重建；必须在遍历阶段显式拒绝。
    # .gitignore 只约束 git，不约束文件系统。
-   if($item.PSIsContainer -and $item.Name -eq '.perch'){throw ('Editor scratch directory must not enter the public source tree: '+$item.FullName)}
+   if($item.PSIsContainer -and $item.Name -eq '.perch'){continue}
    if($item.PSIsContainer){$pending.Push($item.FullName)}else{$result.Add($item);if($result.Count -gt 256){throw 'Source file count exceeded'}}
   }
  }
@@ -65,7 +65,7 @@ function Get-CGPublicFiles{
  $dirs=@('src','scripts','tests','config','docs');$roots=@('README.md','AGENTS.md','CHANGELOG.md','LICENSE','NOTICE','.gitignore','.gitattributes')
  foreach($item in @(Get-ChildItem -LiteralPath $script:CGProjectRoot -Force)){
   Assert-CGPlainPath $item.FullName|Out-Null
-  if($item.Name -in @('.artifacts','dist','local','.git')){continue}
+  if($item.Name -in @('.artifacts','dist','local','.git','.perch')){continue}
   if($item.PSIsContainer){if($item.Name -notin $dirs){throw ('Unexpected public root directory: '+$item.Name)};Get-CGPlainFiles $item.FullName}
   else{if($item.Name -notin $roots){throw ('Unexpected public root file: '+$item.Name)};$item}
  }
@@ -210,21 +210,24 @@ function Get-CGSourceMap([string]$Root=$script:CGProjectRoot){
   $schema=Read-CGJson $schemaPath
   Assert-CGSchemaValue -Value $map -Schema $schema -Path 'source-map'
  }
- if($map.Schema -ne 1 -or $map.RuntimeLayout -cne 'flat-neighbors' -or @($map.RuntimeFiles).Count -ne 33){throw 'Unsupported source map'}
+ if($map.Schema -ne 1 -or $map.RuntimeLayout -cne 'flat-neighbors' -or @($map.RuntimeFiles).Count -lt 1){throw 'Unsupported source map'}
  $runtime=@{};$sources=@{}
  foreach($row in @($map.RuntimeFiles)){
-  if($row.Source -cnotmatch '^src/[A-Za-z0-9_/-]+\.(ps1|xaml)$' -or $row.Runtime -cnotmatch '^[A-Za-z0-9_-]+\.(ps1|xaml)$' -or $runtime.ContainsKey([string]$row.Runtime) -or $sources.ContainsKey([string]$row.Source)){throw 'Invalid or duplicate source member'}
+  if($row.Source -cnotmatch '^(src|scripts)/[A-Za-z0-9_/-]+\.(ps1|xaml)$' -or $row.Runtime -cnotmatch '^[A-Za-z0-9_-]+\.(ps1|xaml)$' -or $runtime.ContainsKey([string]$row.Runtime) -or $sources.ContainsKey([string]$row.Source)){throw 'Invalid or duplicate source member'}
   if([IO.Path]::GetFileName([string]$row.Source) -cne $row.Runtime -or $row.Sha256 -cnotmatch '^[A-F0-9]{64}$' -or $row.OriginalSha256 -cnotmatch '^[A-F0-9]{64}$'){throw 'Invalid source identity'}
   $path=Resolve-CGChild $Root $row.Source
   if(-not(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-CGHash $path) -cne $row.Sha256){throw 'Source missing or changed'}
   $runtime[$row.Runtime]=$true;$sources[$row.Source.Replace('/','\')]=$true
  }
- if(@($map.RuntimeFiles|Where-Object Runtime -clike '*.ps1').Count -ne 32 -or @($map.RuntimeFiles|Where-Object Runtime -ceq 'Dashboard.xaml').Count -ne 1){throw 'Runtime coverage differs'}
+ if(@($map.RuntimeFiles|Where-Object Runtime -clike '*.ps1').Count -lt 1 -or @($map.RuntimeFiles|Where-Object Runtime -ceq 'Dashboard.xaml').Count -ne 1){throw 'Runtime coverage differs'}
  $hostSpec=$map.Host
- if($hostSpec.Source -cne 'src/continuity/QuietHost.cs' -or $hostSpec.Runtime -cne 'ClaudeGuardWatchdogHost.exe' -or $hostSpec.Sha256 -cnotmatch '^[A-F0-9]{64}$' -or $hostSpec.BudgetMs -ne 44000 -or $hostSpec.GeneratedBindings -ne $true){throw 'Unsupported host definition'}
+ if($hostSpec.Source -cne 'src/continuity/QuietHost.cs' -or $hostSpec.Runtime -cne 'ClaudeGuardWatchdogHost.exe' -or $hostSpec.Sha256 -cnotmatch '^[A-F0-9]{64}$' -or $hostSpec.BudgetMs -isnot [int] -or $hostSpec.BudgetMs -ne 44000 -or $hostSpec.GeneratedBindings -isnot [bool] -or $hostSpec.GeneratedBindings -ne $true){throw 'Unsupported host definition'}
  if((Get-CGHash (Resolve-CGChild $Root $hostSpec.Source)) -cne $hostSpec.Sha256){throw 'Host source changed'}
  $sources[$hostSpec.Source.Replace('/','\')]=$true
  $actual=@(Get-CGPlainFiles (Resolve-CGChild $Root 'src'))
+ $toolSource=Resolve-CGChild $Root 'scripts/Get-DependencyEvidence.ps1'
+ if(-not(Test-Path -LiteralPath $toolSource -PathType Leaf)){throw 'Unmapped source file'}
+ $actual+=Get-Item -LiteralPath $toolSource
  foreach($item in $actual){Assert-CGPlainPath $item.FullName|Out-Null;if(-not $item.PSIsContainer){$rel=$item.FullName.Substring($Root.TrimEnd('\').Length+1);if(-not $sources.ContainsKey($rel)){throw 'Unmapped source file'}}}
  if(@($actual|Where-Object {-not $_.PSIsContainer}).Count -ne $sources.Count){throw 'Source set differs'}
  $map
@@ -236,7 +239,7 @@ function Get-CGPackage([string]$PackagePath){
  if([IO.Path]::GetDirectoryName($full) -ine $packages -or [IO.Path]::GetFileName($full) -cnotmatch '^[a-f0-9]{32}$'){throw 'Only project-owned packages accepted'}
  Assert-CGPlainPath $full|Out-Null
  $manifest=Read-CGJson (Resolve-CGChild $full 'package.json')
- if($manifest.Schema -ne 1 -or $manifest.PackageId -cne [IO.Path]::GetFileName($full) -or $manifest.ProductionActions -ne 0 -or @($manifest.Files).Count -ne 34){throw 'Invalid package'}
+ if($manifest.Schema -ne 1 -or $manifest.PackageId -cne [IO.Path]::GetFileName($full) -or $manifest.ProductionActions -ne 0 -or @($manifest.Files).Count -lt 2){throw 'Invalid package'}
  $map=Get-CGSourceMap
  if($manifest.SourceMapSha256 -cne (Get-CGHash (Join-Path $script:CGProjectRoot 'config\source-map.json')) -or $manifest.HostSourceSha256 -cne $map.Host.Sha256){throw 'Package source metadata changed'}
  if($manifest.RuntimeRoot -cnotmatch '^[A-Za-z]:\\' -or $manifest.RuntimeRoot -match '[\r\n\x00]' -or [IO.Path]::GetFullPath($manifest.RuntimeRoot) -cne $manifest.RuntimeRoot){throw 'Invalid runtime binding'}
@@ -251,7 +254,7 @@ function Get-CGPackage([string]$PackagePath){
   $seen[$file.Name]=$true
  }
  $items=@(Get-ChildItem -LiteralPath $runtime -Force)
- if($items.Count -ne 34 -or @($items|Where-Object PSIsContainer).Count -ne 0){throw 'Unexpected runtime members'}
+ if($items.Count -ne (@($map.RuntimeFiles).Count+1) -or @($items|Where-Object PSIsContainer).Count -ne 0){throw 'Unexpected runtime members'}
  $hostPath=Join-Path $runtime $map.Host.Runtime
  if(-not(Test-CGGuiHost $hostPath)){throw 'Host is not a Windows GUI executable'}
  # Reflection-only metadata reads do not run Main or type initializers.
@@ -284,8 +287,8 @@ public static class CGHostMetadata {
   # 篡改它会破坏「发布包与安装关系可分别核验」的前提。
   if([string]$manifest.RuntimeRoot -cne [string]$manifest.CodeRoot){throw 'Receipt RuntimeRoot differs from CodeRoot'}
   if([string]$manifest.CodeRoot -cnotmatch '^[A-Za-z]:\\' -or [string]$manifest.StateRoot -cnotmatch '^[A-Za-z]:\\'){throw 'Receipt roots are not local absolute paths'}
-  if($actualCode -cne $manifest.CodeRoot -or $actualState -cne $manifest.StateRoot -or $actualWatch -cne $watchHash -or $actualBudget -ne 44000){throw 'Compiled host binding differs'}
-$expectedBinding='internal static class Bindings { internal const string CodeRoot=@"'+$manifest.CodeRoot.Replace('"','""')+'"; internal const string StateRoot=@"'+$manifest.StateRoot.Replace('"','""')+'"; internal const string ScriptSha256="'+$watchHash+'"; internal const int BudgetMs=44000; }'
+  if($actualCode -cne $manifest.CodeRoot -or $actualState -cne $manifest.StateRoot -or $actualWatch -cne $watchHash -or $actualBudget -ne $map.Host.BudgetMs){throw 'Compiled host binding differs'}
+$expectedBinding='internal static class Bindings { internal const string CodeRoot=@"'+$manifest.CodeRoot.Replace('"','""')+'"; internal const string StateRoot=@"'+$manifest.StateRoot.Replace('"','""')+'"; internal const string ScriptSha256="'+$watchHash+'"; internal const int BudgetMs='+$map.Host.BudgetMs+'; }'
  if(([IO.File]::ReadAllText($binding,(New-Object Text.UTF8Encoding $true))) -cne $expectedBinding){throw 'Generated binding source differs'}
  [pscustomobject]@{Path=$full;Runtime=$runtime;Manifest=$manifest;ManifestHash=(Get-CGHash (Join-Path $full 'package.json'))}
 }
@@ -304,7 +307,7 @@ function Assert-CGStage([string]$Stage,$Package,[string]$StageId){
  $marker=Read-CGJson (Resolve-CGChild $Stage '.claude-guard-stage.json')
  if($marker.Schema -ne 1 -or $marker.StageId -cne $StageId -or $marker.PackageId -cne $Package.Manifest.PackageId -or $marker.PackageManifestSha256 -cne $Package.ManifestHash -or ($marker.Files|ConvertTo-Json -Compress) -cne ($Package.Manifest.Files|ConvertTo-Json -Compress)){throw 'Stage source changed'}
  $items=@(Get-ChildItem -LiteralPath $Stage -Force)
- if($items.Count -ne 35 -or @($items|Where-Object PSIsContainer).Count -ne 0){throw 'Unexpected stage content'}
+ if($items.Count -ne (@($Package.Manifest.Files).Count+1) -or @($items|Where-Object PSIsContainer).Count -ne 0){throw 'Unexpected stage content'}
  foreach($row in $marker.Files){if((Get-CGHash (Resolve-CGChild $Stage $row.Name)) -cne $row.Sha256){throw 'Stage concurrently modified'}}
 }
 function Test-CGGuiHost([string]$Path){

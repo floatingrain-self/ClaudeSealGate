@@ -20,8 +20,9 @@ Third-party components referenced at build or run time (not redistributed
 in source form by this repository):
 
   - Microsoft Windows PowerShell 5.1 and .NET Framework (csc.exe)
-  - Claude Desktop, Firefox, Clash Verge / clash-verge-service
+  - Claude Desktop, Firefox, Clash Verge / clash-verge-service, Mihomo
+  - Google Chrome and Microsoft Edge (optional isolated local WebRTC probe targets)
 
-This project is not affiliated with or endorsed by Anthropic, Mozilla, or
-the Clash Verge project. Claude, Firefox, and Clash Verge are trademarks of
-their respective owners.
+This project is not affiliated with or endorsed by Anthropic, Mozilla,
+Google, Microsoft, or the Clash Verge / Mihomo projects. All product names
+and trademarks belong to their respective owners.

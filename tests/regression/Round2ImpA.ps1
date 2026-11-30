@@ -6,19 +6,16 @@ $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 
 # --- REV-IMP-01: GuardRouteRecovery seals SwitcherHealth and ClaudeEntry when full settings provided ---
-Check 'REV-IMP-01: Get-ClaudeRouteRecoveryFileSeals enforces SwitcherHealth and ClaudeEntry seals on full settings' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-01: Get-ClaudeRouteRecoveryFileSeals enforces SwitcherHealth and ClaudeEntry seals on full settings' {
     . (Join-Path $Source 'GuardRouteRecovery.ps1')
     $c1=New-IsoDir 'i01-c'; $t1=New-IsoDir 'i01-t'
-    foreach($n in @('GuardRouteRecovery.ps1','ClashService.ps1','ClashProxy.ps1','GuardBoundary.ps1','SwitcherHealth.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c1 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c1 $n) -Force
     [IO.File]::WriteAllText((Join-Path $t1 'protected-claude.json'),'{}')
     [IO.File]::WriteAllText((Join-Path $t1 'protected-firefox.json'),'{}')
     $fullS=[pscustomobject]@{
@@ -27,11 +24,13 @@ Check 'REV-IMP-01: Get-ClaudeRouteRecoveryFileSeals enforces SwitcherHealth and 
         ClashServiceModuleHash=(Get-Sha (Join-Path $c1 'ClashService.ps1'))
         ClashModuleHash=(Get-Sha (Join-Path $c1 'ClashProxy.ps1'))
         BoundaryModuleHash=(Get-Sha (Join-Path $c1 'GuardBoundary.ps1'))
+        GuardBoundaryQueryModuleHash=(Get-Sha (Join-Path $c1 'GuardBoundaryQuery.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $c1 'GuardMaintenanceQuery.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $c1 'SwitcherHealth.ps1'))
-        ClaudeEntryModuleHash=(Get-Sha (Join-Path $c1 'ClaudeEntry.ps1'))
+        GuardEntryQueryModuleHash=(Get-Sha (Join-Path $c1 'GuardEntryQuery.ps1'))
     }
     $okSeals=Get-ClaudeRouteRecoveryFileSeals $t1 $fullS -CodeRoot $c1 -TrustRoot $t1
-    Assert (@($okSeals).Count -eq 8) 'Expected 8 seals with valid hashes'
+    Assert (@($okSeals).Count -eq 9) 'Expected 9 seals with valid hashes'
 
     $badSh=$fullS.PSObject.Copy(); $badSh.SwitcherHealthModuleHash=('0'*64)
     $rej1=$false; try{$null=Get-ClaudeRouteRecoveryFileSeals $t1 $badSh -CodeRoot $c1 -TrustRoot $t1}catch{$rej1=($_.Exception.Message -match 'Recovery module seal changed')}
@@ -41,14 +40,16 @@ Check 'REV-IMP-01: Get-ClaudeRouteRecoveryFileSeals enforces SwitcherHealth and 
         Mode='Clash'
         RouteRecoveryModuleHash=$fullS.RouteRecoveryModuleHash; ClashServiceModuleHash=$fullS.ClashServiceModuleHash
         ClashModuleHash=$fullS.ClashModuleHash; BoundaryModuleHash=$fullS.BoundaryModuleHash
+        GuardBoundaryQueryModuleHash=$fullS.GuardBoundaryQueryModuleHash
+        GuardMaintenanceQueryModuleHash=$fullS.GuardMaintenanceQueryModuleHash
         SwitcherHealthModuleHash=$fullS.SwitcherHealthModuleHash
     }
     $rej2=$false; try{$null=Get-ClaudeRouteRecoveryFileSeals $t1 $missCe -CodeRoot $c1 -TrustRoot $t1}catch{$rej2=($_.Exception.Message -match 'Recovery module seal changed')}
-    Assert $rej2 'Missing ClaudeEntryModuleHash on Mode=Clash settings was accepted'
+    Assert $rej2 'Missing GuardEntryQueryModuleHash on Mode=Clash settings was accepted'
 }
 
 # --- REV-IMP-02: Bodyguard deadline keeps $boundaryRescanImmediate until Stopped cleanup ---
-Check 'REV-IMP-02: claude-bodyguard deadline preserves $boundaryRescanImmediate until boundaryJob cleanup' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-02: claude-bodyguard deadline preserves $boundaryRescanImmediate until boundaryJob cleanup' {
     $bgFile=Join-Path $Source 'claude-bodyguard.ps1'
     $tokens=$null; $errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile($bgFile,[ref]$tokens,[ref]$errors)
@@ -78,7 +79,7 @@ Check 'REV-IMP-02: claude-bodyguard deadline preserves $boundaryRescanImmediate 
 }
 
 # --- REV-IMP-03: Enter-ClaudeAdmissionLock blocks cross-thread re-entry and hardlinked locks ---
-Check 'REV-IMP-03: ClaudeAdmissionFileLock blocks cross-thread re-entry, hardlinks, and handles drive roots safely' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-03: ClaudeAdmissionFileLock blocks cross-thread re-entry, hardlinks, and handles drive roots safely' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     Assert-SwitcherSafeAncestors ($env:SystemDrive + '\') 'DriveRootAncestor'
 
@@ -111,7 +112,7 @@ Check 'REV-IMP-03: ClaudeAdmissionFileLock blocks cross-thread re-entry, hardlin
 }
 
 # --- REV-IMP-04: Start-ClaudeProtectedDesktop validates Context before mkdir/lock creation ---
-Check 'REV-IMP-04: Start-ClaudeProtectedDesktop refuses forged Context before creating StateRoot or lock' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-04: Start-ClaudeProtectedDesktop refuses forged Context before creating StateRoot or lock' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'GuardRuntime.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
@@ -135,7 +136,7 @@ Check 'REV-IMP-04: Start-ClaudeProtectedDesktop refuses forged Context before cr
 }
 
 # --- REV-IMP-05: New-ClaudeGuardContext rejects file collisions on StateRoot/UserDataRoot and checks missing ancestor physical path ---
-Check 'REV-IMP-05: New-ClaudeGuardContext refuses file target for StateRoot and checks ancestor physical path for missing roots' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-05: New-ClaudeGuardContext refuses file target for StateRoot and checks ancestor physical path for missing roots' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     $c5=New-IsoDir 'i05-c'; $t5=New-IsoDir 'i05-t'; $u5=New-IsoDir 'i05-u'
@@ -177,11 +178,9 @@ Check 'REV-IMP-05: New-ClaudeGuardContext refuses file target for StateRoot and 
 }
 
 # --- REV-IMP-06: Get-ProxyHealth falls back to RecoveryPrerequisites LiveTun and CorePid ---
-Check 'REV-IMP-06: Get-ProxyHealth falls back to RecoveryPrerequisites LiveTun and CorePid on pending route proof' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-06: Get-ProxyHealth falls back to RecoveryPrerequisites LiveTun and CorePid on pending route proof' {
     $h06Dir=New-IsoDir 'i06'
-    foreach($n in @('SwitcherHealth.ps1','GuardBoundary.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $h06Dir $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $h06Dir $n) -Force
     [IO.File]::WriteAllText((Join-Path $h06Dir 'FirefoxProxy.ps1'),@'
 function Get-ClaudeFirefoxProxyStatus($Settings,[string]$TrustRoot='',[string]$StateRoot=''){
     [pscustomobject]@{
@@ -201,6 +200,7 @@ $settings=[pscustomobject]@{
     Mode='Clash'; ClashServiceMode=$true; RequireClashTun=$false
     FirefoxProxyModuleHash=(& $sha (Join-Path $Dir 'FirefoxProxy.ps1'))
     BoundaryModuleHash=(& $sha (Join-Path $Dir 'GuardBoundary.ps1'))
+    GuardBoundaryQueryModuleHash=(& $sha (Join-Path $Dir 'GuardBoundaryQuery.ps1'))
 }
 Get-ProxyHealth $settings $Dir $Dir
 '@).AddArgument($h06Dir)
@@ -210,7 +210,7 @@ Get-ProxyHealth $settings $Dir $Dir
 }
 
 # --- REV-IMP-07: InstallBinding and GuardContext root nesting / trailing slash / hardlink alignment ---
-Check 'REV-IMP-07: New-CGInstallBinding, Test-CGInstallBinding, Read/Write-CGInstallBinding, and Assert-CGDistinctRoots enforce consistent root and hardlink checks' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-07: New-CGInstallBinding, Test-CGInstallBinding, Read/Write-CGInstallBinding, and Assert-CGDistinctRoots enforce consistent root and hardlink checks' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     $b7=New-IsoDir 'i07'
@@ -243,7 +243,7 @@ Check 'REV-IMP-07: New-CGInstallBinding, Test-CGInstallBinding, Read/Write-CGIns
 }
 
 # --- REV-IMP-08: Get-ClaudeServiceProofPath and Save-ClaudeServiceRouteProof respect StateRoot ---
-Check 'REV-IMP-08: Get-ClaudeServiceProofPath and Save-ClaudeServiceRouteProof use custom StateRoot' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-08: Get-ClaudeServiceProofPath and Save-ClaudeServiceRouteProof use custom StateRoot' {
     . (Join-Path $Source 'ClashService.ps1')
     $s8=New-IsoDir 'i08-state'
     $expectedProof=Join-Path $s8 'clash-route-proof.json'
@@ -253,17 +253,16 @@ Check 'REV-IMP-08: Get-ClaudeServiceProofPath and Save-ClaudeServiceRouteProof u
 }
 
 # --- REV-IMP-09: Initialize-ClaudeServiceFullWorker validates module seals against Settings ---
-Check 'REV-IMP-09: Initialize-ClaudeServiceFullWorker validates module seals against $Settings when Mode or seal properties exist' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-IMP-09: Initialize-ClaudeServiceFullWorker validates module seals against $Settings when Mode or seal properties exist' {
     . (Join-Path $Source 'ClashService.ps1')
     $c9=New-IsoDir 'i09-c'; $t9=New-IsoDir 'i09-t'; $s9=New-IsoDir 'i09-s'
-    foreach($n in @('SwitcherHealth.ps1','ClashProxy.ps1','ClashService.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c9 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c9 $n) -Force
     [IO.File]::WriteAllText((Join-Path $t9 'guard-settings.json'),'{"Schema":1}')
     $st9=New-ClaudeServiceFullWorkerState $s9 @{} $c9 $t9 $s9
 
     $badS9=[pscustomobject]@{
         Mode='Clash'
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $c9 'GuardMaintenanceQuery.ps1'))
         SwitcherHealthModuleHash=('0'*64)
         ClashModuleHash=(Get-Sha (Join-Path $c9 'ClashProxy.ps1'))
         ClashServiceModuleHash=(Get-Sha (Join-Path $c9 'ClashService.ps1'))
@@ -273,6 +272,7 @@ Check 'REV-IMP-09: Initialize-ClaudeServiceFullWorker validates module seals aga
 
     $okS9=[pscustomobject]@{
         Mode='Clash'
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $c9 'GuardMaintenanceQuery.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $c9 'SwitcherHealth.ps1'))
         ClashModuleHash=(Get-Sha (Join-Path $c9 'ClashProxy.ps1'))
         ClashServiceModuleHash=(Get-Sha (Join-Path $c9 'ClashService.ps1'))
@@ -281,7 +281,4 @@ Check 'REV-IMP-09: Initialize-ClaudeServiceFullWorker validates module seals aga
     Assert ($st9.Initialized -eq $true -and $st9.StateRoot -ceq $s9) 'Initialize-ClaudeServiceFullWorker failed on valid seals'
 }
 
-$result=@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

@@ -1,5 +1,9 @@
 ﻿# Explicit reviewed refresh operations. The public command verifies this module's seal.
-function Get-ClaudeUpgradeBytesHash([byte[]]$Bytes){$s=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($s.ComputeHash($Bytes))).Replace('-','')}finally{$s.Dispose()}}
+# Trust reads are supplied by the independently sealed GuardAdmission.ps1 contract.
+function Get-ClaudeUpgradeBytesHash([byte[]]$Bytes){
+ # 本模块可被单独加载；字节哈希必须自包含，不能依赖连续性查询模块是否已加载。
+ $s=[Security.Cryptography.SHA256]::Create();try{([BitConverter]::ToString($s.ComputeHash($Bytes))).Replace('-','')}finally{$s.Dispose()}
+}
 function ConvertTo-ClaudeUpgradeBytes($Value){(New-Object Text.UTF8Encoding($false)).GetBytes(($Value|ConvertTo-Json -Depth 24))}
 function Read-ClaudeUpgradeReviewedPlan([string]$Path,[string]$ReviewedSha256){
  if($ReviewedSha256 -notmatch '^[a-fA-F0-9]{64}$'){throw 'Exact reviewed plan SHA is required'}
@@ -89,7 +93,7 @@ function New-ClaudeUpgradeMaintenance([string]$Base,[string]$Generation,[string]
  foreach($p in @($StateRoot,$parent)){if((Test-Path -LiteralPath $p) -and ((Get-Item -LiteralPath $p).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Linked maintenance path refused'}}
  if(Test-Path -LiteralPath $directory){throw 'Existing maintenance must be recovered, not overwritten'}
  $taskName=Get-ClaudeUpgradeTaskName $TrustRoot
- $task=Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop;$xml=Export-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop
+ $task=Get-ClaudeGuardTask $taskName;$xml=Export-ClaudeGuardTask $taskName
  $null=New-Item -ItemType Directory -Path $directory -Force;$backup=Join-Path $directory 'task.xml';[IO.File]::WriteAllText($backup,$xml,[Text.Encoding]::Unicode)
  $before=@{};foreach($name in @('protected-claude.json','protected-firefox.json','protection-admission.json')){$before[$name]=(Get-FileHash -LiteralPath (Join-Path $TrustRoot $name)).Hash}
  $sStore=[IO.Path]::GetFullPath($StateRoot); if($sStore -cnotmatch '^[A-Za-z]:\\$'){$sStore=$sStore.TrimEnd('\')}
@@ -102,8 +106,8 @@ function Suspend-ClaudeUpgradeMaintenance([string]$Base,[string]$Path,[string]$S
  if(-not $TrustRoot){$TrustRoot=$StateRoot}
  $context=Read-ClaudeUpgradeMaintenance $StateRoot $Path -StateRoot $StateRoot -TrustRoot $TrustRoot
  $taskName=Get-ClaudeUpgradeTaskName $TrustRoot
- if((Get-ClaudeUpgradeTaskShape (Export-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop)) -cne $context.Journal.TaskShape){throw 'Independent task configuration changed'}
- Disable-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop|Out-Null;Stop-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop
+ if((Get-ClaudeUpgradeTaskShape (Export-ClaudeGuardTask $taskName)) -cne $context.Journal.TaskShape){throw 'Independent task configuration changed'}
+ Disable-ClaudeGuardTask $taskName;Stop-ClaudeGuardTask $taskName
  $pattern='(?i)(?:^|\s)-File\s+"?'+[regex]::Escape((Join-Path $CodeRoot 'claude-bodyguard.ps1'))+'"?(?:\s|$)';$watch=[Diagnostics.Stopwatch]::StartNew()
  while(@(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop|Where-Object {$_.CommandLine -match $pattern}).Count){if($watch.ElapsedMilliseconds -gt 10000){throw 'Guard still active after task stop'};Start-Sleep -Milliseconds 200}
  $context.Journal.Status='paused';Write-SwitcherJson $Path $context.Journal
@@ -111,9 +115,9 @@ function Suspend-ClaudeUpgradeMaintenance([string]$Base,[string]$Path,[string]$S
 function Restore-ClaudeUpgradeMaintenance([string]$Base,[string]$Path,[string]$StateRoot="",[string]$TrustRoot=""){
  if(-not $StateRoot){$StateRoot=$Base}
  if(-not $TrustRoot){$TrustRoot=$StateRoot}
- $context=Read-ClaudeUpgradeMaintenance $StateRoot $Path -StateRoot $StateRoot -TrustRoot $TrustRoot;$taskName=Get-ClaudeUpgradeTaskName $TrustRoot;$task=Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop
- if((Get-ClaudeUpgradeTaskShape (Export-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop)) -cne $context.Journal.TaskShape -or (-not $context.Journal.BeforeEnabled -and $task.Settings.Enabled)){throw 'Independent task configuration changed; preserve it'}
- if($context.Journal.BeforeEnabled){Enable-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop|Out-Null;Start-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction Stop}
+ $context=Read-ClaudeUpgradeMaintenance $StateRoot $Path -StateRoot $StateRoot -TrustRoot $TrustRoot;$taskName=Get-ClaudeUpgradeTaskName $TrustRoot;$task=Get-ClaudeGuardTask $taskName
+ if((Get-ClaudeUpgradeTaskShape (Export-ClaudeGuardTask $taskName)) -cne $context.Journal.TaskShape -or (-not $context.Journal.BeforeEnabled -and $task.Settings.Enabled)){throw 'Independent task configuration changed; preserve it'}
+ if($context.Journal.BeforeEnabled){Enable-ClaudeGuardTask $taskName;Start-ClaudeGuardTask $taskName}
  $context.Journal.Status='task-state-restored';Write-SwitcherJson $Path $context.Journal
  [pscustomobject]@{Enabled=$context.Journal.BeforeEnabled;Maintenance=$Path;Verified=$true}
 }

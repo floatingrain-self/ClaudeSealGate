@@ -6,9 +6,8 @@ $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 
 $ErrorActionPreference='Stop';$root=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 . (Join-Path $root 'scripts\Project.ps1');. (Join-Path $Source 'DashboardNodes.ps1')
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add(@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add(@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function Reject([scriptblock]$Body){$bad=$false;try{& $Body|Out-Null}catch{$bad=$true};Assert $bad 'Unsafe operation accepted'}
 
 $work=Join-Path $OutputRoot ('node-'+[guid]::NewGuid().ToString('N'));New-Item -ItemType Directory -Path $work|Out-Null
@@ -68,7 +67,7 @@ $plainLines=@(
 )
 [IO.File]::WriteAllText($plainConfig,($plainLines -join "`n")+"`n",(New-Object Text.UTF8Encoding($false)))
 
-Check 'Parser reads pipe-separated node names and group members' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Parser reads pipe-separated node names and group members' {
  $inv=Read-DashboardClashConfig -Path $vergeConfig
  Assert (@($inv.Nodes).Count -eq 3) ('Node count '+@($inv.Nodes).Count)
  Assert (@($inv.Groups).Count -eq 2) ('Group count '+@($inv.Groups).Count)
@@ -80,7 +79,7 @@ Check 'Parser reads pipe-separated node names and group members' {
  Assert ($jp.Count -eq 1 -and $jp[0].Type -ceq 'vless') 'Node type not parsed'
 }
 
-Check 'Group fit reports the two-member group as not guard compatible' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Group fit reports the two-member group as not guard compatible' {
  $inv=Read-DashboardClashConfig -Path $vergeConfig
  $fit=Test-DashboardClashGroupFit -Inventory $inv -GroupName 'Claude固定线路' -NodeName '🇯🇵JP-East-01 | 示例线路B'
  Assert (-not $fit.GuardCompatible) 'Two-member group must not be guard compatible'
@@ -88,14 +87,14 @@ Check 'Group fit reports the two-member group as not guard compatible' {
  Assert ($fit.NodeInGroup) 'Configured node not reported inside the group'
 }
 
-Check 'Group fit rejects a non-vless fixed node' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Group fit rejects a non-vless fixed node' {
  $inv=Read-DashboardClashConfig -Path $vergeConfig
  $fit=Test-DashboardClashGroupFit -Inventory $inv -GroupName 'Claude固定线路' -NodeName '🇸🇬SG-Node-01 | 示例线路C-hy2'
  Assert (-not $fit.NodeTypeOk) 'Hysteria2 node accepted as the fixed node'
  Assert (-not $fit.GuardCompatible) 'Non-vless node reported guard compatible'
 }
 
-Check 'Node view keeps the full name for writes and a display name for the list' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Node view keeps the full name for writes and a display name for the list' {
  $inv=Read-DashboardClashConfig -Path $vergeConfig
  $view=@(Get-DashboardNodeView -Inventory $inv -ConfiguredNode '🇯🇵JP-East-01 | 示例线路B' -ClaudeGroup 'Claude固定线路')
  Assert ($view.Count -eq 3) 'View row count differs'
@@ -109,7 +108,7 @@ Check 'Node view keeps the full name for writes and a display name for the list'
 
 # Every real-world node name must survive the YAML scalar guard. The pipe character is a
 # legal mid-scalar character; only a leading indicator or a structural sequence is unsafe.
-Check 'Yaml scalar guard accepts pipe-separated and symbol-bearing names' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Yaml scalar guard accepts pipe-separated and symbol-bearing names' {
  foreach($name in @(
   '🇺🇸US-West-01 | 示例线路A',
   '🇯🇵JP-East-01 | 示例线路B',
@@ -120,7 +119,7 @@ Check 'Yaml scalar guard accepts pipe-separated and symbol-bearing names' {
  }
 }
 
-Check 'Yaml scalar guard rejects leading indicators and structural sequences' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Yaml scalar guard rejects leading indicators and structural sequences' {
  foreach($name in @(
   '| block','> folded','[flow]','{map}','#comment','*alias','&anchor','!tag','? key',': val','- item',
   'name: value','name # comment','a[b]c'
@@ -129,20 +128,20 @@ Check 'Yaml scalar guard rejects leading indicators and structural sequences' {
  }
 }
 
-Check 'Yaml scalar guard rejects line breaks and control characters' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Yaml scalar guard rejects line breaks and control characters' {
  Reject {Set-DashboardClashGroupMember -ConfigPath $plainConfig -GroupName 'Claude固定线路' -NodeName "a`nb"}
  Reject {Set-DashboardClashGroupMember -ConfigPath $plainConfig -GroupName 'Claude固定线路' -NodeName "a`tb"}
  Reject {Set-DashboardClashGroupMember -ConfigPath $plainConfig -GroupName 'Claude固定线路' -NodeName "a`0b"}
 }
 
-Check 'Generated Clash Verge config is refused as a write target' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Generated Clash Verge config is refused as a write target' {
  Reject {Set-DashboardClashGroupMember -ConfigPath $vergeConfig -GroupName 'Claude固定线路' -NodeName 'nodeA' -Apply}
  Reject {Set-DashboardClashGroupMember -ConfigPath $vergeConfig -GroupName 'Claude固定线路' -NodeName 'nodeA'}
  $text=[IO.File]::ReadAllText($vergeConfig)
  Assert ($text -ceq $vergeText+"`n") 'Refused write still modified the generated config'
 }
 
-Check 'Standalone config write replaces only the target group members' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Standalone config write replaces only the target group members' {
  $before=[IO.File]::ReadAllText($plainConfig)
  $r=Set-DashboardClashGroupMember -ConfigPath $plainConfig -GroupName 'Claude固定线路' -NodeName 'nodeA' -Apply
  Assert ($r.Applied) 'Write not applied'
@@ -155,7 +154,7 @@ Check 'Standalone config write replaces only the target group members' {
  Assert ($diff.Count -eq 1) ('More than one line changed: '+($diff -join ','))
 }
 
-Check 'Standalone write preserves the original line endings and BOM' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Standalone write preserves the original line endings and BOM' {
  $lfDir=Join-Path $work 'lf';New-Item -ItemType Directory -Path $lfDir|Out-Null
  $lf=Join-Path $lfDir 'lf.yaml'
  [IO.File]::WriteAllText($lf,((@('proxies:','- name: nodeA','  type: vless','proxy-groups:','- name: Claude固定线路','  type: select','  proxies:','  - nodeA','  - nodeB') -join "`n")+"`n"),(New-Object Text.UTF8Encoding($false)))
@@ -173,7 +172,7 @@ Check 'Standalone write preserves the original line endings and BOM' {
  Assert (([regex]::Matches($ctext,"(?<!`r)`n")).Count -eq 0) 'Bare LF introduced on a CRLF file'
 }
 
-Check 'Missing group is refused without writing' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Missing group is refused without writing' {
  $noGroup=Join-Path $work 'nogroup.yaml'
  [IO.File]::WriteAllText($noGroup,((@('proxies:','- name: nodeA','  type: vless','proxy-groups:','- name: Other','  type: select','  proxies:','  - nodeA') -join "`n")+"`n"),(New-Object Text.UTF8Encoding($false)))
  $before=[IO.File]::ReadAllText($noGroup)
@@ -181,7 +180,7 @@ Check 'Missing group is refused without writing' {
  Assert ([IO.File]::ReadAllText($noGroup) -ceq $before) 'Refused write modified the file'
 }
 
-Check 'Settings node write is idempotent and keeps unrelated keys' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'Settings node write is idempotent and keeps unrelated keys' {
  $settingsPath=Join-Path $work 'guard-settings.json'
  $settings=[ordered]@{ClashNodeName='old';ProxyPort=17897;ClashGroupName='Claude固定线路';RequireClashTun=$true;ClashModuleHash=('A'*64)}
  Write-CGJson $settingsPath $settings
@@ -206,7 +205,4 @@ Check 'Settings node write is idempotent and keeps unrelated keys' {
  Assert ($back2.ClashNodeName -ceq 'new-node-2' -and $back2.ClashModuleHash -ceq ('A'*64)) 'BOM-less settings fields altered'
 }
 
-$result=[pscustomobject]@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();ProductionActions=0;PublicRequests=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={@($_.Assertions).Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$result.Assertions|Where-Object {-not $_.Passed}|ConvertTo-Json;exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{ProductionActions=0;PublicRequests=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

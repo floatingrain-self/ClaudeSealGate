@@ -1,0 +1,57 @@
+{
+  "Schema": 1,
+  "Sources": [
+    {
+      "Id": "claude-desktop-official",
+      "Kind": "official-package",
+      "AutoInstallSupported": false,
+      "Version": "user-reviewed-release",
+      "OfficialUri": "https://support.claude.com/en/articles/12622703-deploy-claude-desktop-for-windows",
+      "DownloadUri": "",
+      "AllowedHosts": [],
+      "MaxBytes": 0,
+      "ExpectedSha256": "",
+      "Integrity": "manual-review-required",
+      "RequiredSigner": ""
+    },
+    {
+      "Id": "firefox-release-win64",
+      "Kind": "official-installer",
+      "AutoInstallSupported": false,
+      "Version": "user-reviewed-release-win64",
+      "OfficialUri": "https://firefox-admin-docs.mozilla.org/guides/getting-started/",
+      "DownloadUri": "",
+      "AllowedHosts": [],
+      "MaxBytes": 0,
+      "ExpectedSha256": "",
+      "Integrity": "manual-review-required",
+      "RequiredSigner": "Mozilla Corporation"
+    },
+    {
+      "Id": "claude-cli-native",
+      "Kind": "official-installer",
+      "AutoInstallSupported": false,
+      "Version": "user-reviewed-native-release",
+      "OfficialUri": "https://code.claude.com/docs/en/setup",
+      "DownloadUri": "",
+      "AllowedHosts": [],
+      "MaxBytes": 0,
+      "ExpectedSha256": "",
+      "Integrity": "manual-review-required",
+      "RequiredSigner": "Anthropic, PBC"
+    },
+    {
+      "Id": "clash-verge-release-win64",
+      "Kind": "official-installer",
+      "AutoInstallSupported": false,
+      "Version": "user-reviewed-release-win64",
+      "OfficialUri": "https://github.com/clash-verge-rev/clash-verge-rev/releases",
+      "DownloadUri": "",
+      "AllowedHosts": [],
+      "MaxBytes": 0,
+      "ExpectedSha256": "",
+      "Integrity": "manual-review-required",
+      "RequiredSigner": ""
+    }
+  ]
+}

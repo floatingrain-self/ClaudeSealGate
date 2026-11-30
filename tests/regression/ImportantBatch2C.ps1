@@ -5,9 +5,8 @@ $ErrorActionPreference='Stop'
 $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $results=New-Object Collections.Generic.List[object]
-function Assert($Value,[string]$Text){if(-not $Value){throw $Text}}
-function Check([string]$Name,[scriptblock]$Body){try{& $Body;$results.Add(@{Name=$Name;Passed=$true})}catch{$results.Add(@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsolatedDir([string]$Name){
     $d=Join-Path $OutputRoot ($Name+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
     New-Item -ItemType Directory -Path $d -Force|Out-Null
@@ -15,7 +14,7 @@ function New-IsolatedDir([string]$Name){
 }
 
 # --- IMP-18a: Pre-validation rejects non-vless / DIRECT / generated Clash Verge config cleanly ---
-Check 'IMP-18a: SwitcherUI and DashboardNodes disable or reject Verge generated config, non-vless, and DIRECT' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-18a: SwitcherUI and DashboardNodes disable or reject Verge generated config, non-vless, and DIRECT' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     $d=New-IsolatedDir 'i18a'
     $cfgPath=Join-Path $d 'standalone.yaml'
@@ -64,6 +63,7 @@ Check 'IMP-18a: SwitcherUI and DashboardNodes disable or reject Verge generated 
     . (Join-Path $Source 'SwitcherHealth.ps1')
     Write-SwitcherJson (Join-Path $uiDir 'guard-settings.json') ([pscustomobject]@{
         Schema=1; Mode='Clash'; ProxyPort=17897; ClashConfigPath=$cfgPath; ClashGroupName='CG'; ClashNodeName='vless-a'
+        GuardMaintenanceQueryModuleHash=(Get-FileHash -LiteralPath (Join-Path $uiDir 'GuardMaintenanceQuery.ps1') -Algorithm SHA256).Hash
     })
     $body=[IO.File]::ReadAllText((Join-Path $uiDir 'SwitcherUI.ps1'),[Text.Encoding]::UTF8)
     $body=$body.Replace('$win.Show();','$win.WindowStartupLocation="Manual";$win.ShowActivated=$false;$win.ShowInTaskbar=$false;$win.Left=-32000;$win.Top=-32000;$win.Show();')
@@ -97,7 +97,7 @@ Check 'IMP-18a: SwitcherUI and DashboardNodes disable or reject Verge generated 
 }
 
 # --- IMP-18b: Invoke-NodeChange rolls back both YAML config and guard-settings.json on post-check failure ---
-Check 'IMP-18b: Invoke-NodeChange rolls back both config and settings when post-check fails' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-18b: Invoke-NodeChange rolls back both config and settings when post-check fails' {
     $uiDir=New-IsolatedDir 'i18b-ui'
     Get-ChildItem -LiteralPath $Source -File|Copy-Item -Destination $uiDir
     $cfgPath=Join-Path $uiDir 'standalone.yaml'
@@ -120,7 +120,7 @@ Check 'IMP-18b: Invoke-NodeChange rolls back both config and settings when post-
     ) -join "`n"
     [IO.File]::WriteAllText($cfgPath,$yaml+"`n",(New-Object Text.UTF8Encoding($false)))
     $settingsPath=Join-Path $uiDir 'guard-settings.json'
-    [IO.File]::WriteAllText($settingsPath,([pscustomobject]@{Schema=1;Mode='Clash';ProxyPort=17897;ClashConfigPath=$cfgPath;ClashGroupName='CG';ClashNodeName='node-old'}|ConvertTo-Json -Depth 8),(New-Object Text.UTF8Encoding($false)))
+    [IO.File]::WriteAllText($settingsPath,([pscustomobject]@{Schema=1;Mode='Clash';ProxyPort=17897;ClashConfigPath=$cfgPath;ClashGroupName='CG';ClashNodeName='node-old';GuardMaintenanceQueryModuleHash=(Get-FileHash -LiteralPath (Join-Path $uiDir 'GuardMaintenanceQuery.ps1') -Algorithm SHA256).Hash}|ConvertTo-Json -Depth 8),(New-Object Text.UTF8Encoding($false)))
     $origCfg=[IO.File]::ReadAllText($cfgPath)
     $origSet=[IO.File]::ReadAllText($settingsPath)
 
@@ -151,7 +151,7 @@ Check 'IMP-18b: Invoke-NodeChange rolls back both config and settings when post-
 }
 
 # --- IMP-18c: Set-DashboardConfiguredNode preserves original BOM status ---
-Check 'IMP-18c: Set-DashboardConfiguredNode preserves BOM-less and BOM-prefixed settings files' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-18c: Set-DashboardConfiguredNode preserves BOM-less and BOM-prefixed settings files' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     $d=New-IsolatedDir 'i18c'
     $noBom=Join-Path $d 'nobom.json'
@@ -168,7 +168,7 @@ Check 'IMP-18c: Set-DashboardConfiguredNode preserves BOM-less and BOM-prefixed 
 }
 
 # --- IMP-19a: Read-DashboardClashConfig handles indent/order/flow/ws-opts/quotes/comments ---
-Check 'IMP-19a: Read-DashboardClashConfig parses 2-space, type-first, flow, nested opts, and comments cleanly' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-19a: Read-DashboardClashConfig parses 2-space, type-first, flow, nested opts, and comments cleanly' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     $d=New-IsolatedDir 'i19a'
     $cfg=Join-Path $d 'complex.yaml'
@@ -211,7 +211,7 @@ proxy-groups:
 }
 
 # --- IMP-19b: Set-DashboardClashGroupMember handles indent/order/flow/column-0 comments & rejects trailing ':' ---
-Check 'IMP-19b: Set-DashboardClashGroupMember handles 2-space/flow/col-0-comment and rejects trailing colon' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-19b: Set-DashboardClashGroupMember handles 2-space/flow/col-0-comment and rejects trailing colon' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     $d=New-IsolatedDir 'i19b'
     $cfg=Join-Path $d 'edit.yaml'
@@ -252,7 +252,7 @@ proxy-groups:
 }
 
 # --- IMP-20: Get-DashboardNodeView matches ClaudeGroup using raw group name before emoji stripping ---
-Check 'IMP-20: Get-DashboardNodeView matches raw group name instead of display name' {
+Invoke-CGRegressionCase -Rows $results -Name 'IMP-20: Get-DashboardNodeView matches raw group name instead of display name' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     $inv=[pscustomobject]@{
         Nodes=@([pscustomobject]@{Name='n1';Type='vless';Server='s';Port=443},[pscustomobject]@{Name='n2';Type='vless';Server='s';Port=443})
@@ -269,7 +269,4 @@ Check 'IMP-20: Get-DashboardNodeView matches raw group name instead of display n
     Assert (-not $n2Row.InClaudeGroup -and $n2Row.StatusLabel -ceq '可选') ('Stripped display name falsely matched emoji group: '+$n2Row.StatusLabel)
 }
 
-$summary=[pscustomobject]@{Tag=$Tag;Passed=(@($results|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$results.ToArray()}
-$summary|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$summary|Select-Object Tag,Passed,@{n='Count';e={$results.Count}}|ConvertTo-Json -Compress
-if(-not $summary.Passed){$results|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $results.ToArray() -Depth 8

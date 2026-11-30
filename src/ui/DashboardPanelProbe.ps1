@@ -11,8 +11,24 @@ if($ctx['Mode'] -ceq 'separated'){
         $prePath=Resolve-DashboardPath $ctx 'guard-settings.json'
         if(-not (Test-Path -LiteralPath $prePath -PathType Leaf)){throw ('Guard settings missing: '+$prePath)}
         $preSettings=[IO.File]::ReadAllText($prePath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
+        $healthPath=Resolve-DashboardPath $ctx 'SwitcherHealth.ps1'
+        $healthHash=[string]$preSettings.SwitcherHealthModuleHash
+        if($healthHash -cnotmatch '^[A-F0-9]{64}$'){throw 'Missing module seal: SwitcherHealth.ps1'}
+        # 首跳信任根：先验封 SwitcherHealth，由其加载 GuardModuleLoader；后续模块不再复制 SHA/AST 逻辑。
+        $healthStream=[IO.File]::Open($healthPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+        try{
+            $sha=[Security.Cryptography.SHA256]::Create();try{$actual=([BitConverter]::ToString($sha.ComputeHash($healthStream))).Replace('-','')}finally{$sha.Dispose()}
+            if($actual -cne $healthHash){throw 'Module seal differs: SwitcherHealth.ps1'}
+            $healthStream.Position=0
+            $healthReader=New-Object IO.StreamReader($healthStream,[Text.Encoding]::UTF8,$true,$true)
+            $healthText=$healthReader.ReadToEnd()
+            $healthTokens=$null;$healthErrors=$null
+            $healthAst=[Management.Automation.Language.Parser]::ParseInput($healthText,$healthPath,[ref]$healthTokens,[ref]$healthErrors)
+            if($healthErrors.Count){throw 'Module seal differs: SwitcherHealth.ps1'}
+            $GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
+            . $healthAst.GetScriptBlock() -MaintenanceTrustRoot ([string]$ctx['TrustRoot'])
+        }finally{$healthStream.Dispose()}
         foreach($mod in @(
-            @{Name='SwitcherHealth.ps1';Field='SwitcherHealthModuleHash'},
             @{Name='GuardContext.ps1';Field='GuardContextModuleHash'},
             @{Name='GuardRuntime.ps1';Field='GuardRuntimeModuleHash'},
             @{Name='InstallBinding.ps1';Field='InstallBindingModuleHash'}
@@ -21,16 +37,17 @@ if($ctx['Mode'] -ceq 'separated'){
             $expected=if($prop){[string]$prop.Value}else{''}
             if([string]::IsNullOrWhiteSpace($expected) -or $expected -cnotmatch '^[A-F0-9]{64}$'){throw ('Missing module seal: '+$mod.Name)}
             $modPath=Resolve-DashboardPath $ctx $mod.Name
-            $st=[IO.File]::Open($modPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
-            try{
-                $sha=[Security.Cryptography.SHA256]::Create();try{$actual=([BitConverter]::ToString($sha.ComputeHash($st))).Replace('-','')}finally{$sha.Dispose()}
-                if($actual -cne $expected){throw ('Module seal differs: '+$mod.Name)}
-                . $modPath
-            }finally{$st.Dispose()}
+            try{$pinned=Get-ClaudePinnedModuleBlock $modPath $expected -CaseSensitiveHash}catch{throw ('Module seal differs: '+$mod.Name)}
+            try{. $pinned.Block}finally{$pinned.Stream.Dispose()}
         }
     }catch{$script:SeparatedContextError=$_.Exception.Message}
 }else{
-    . (Resolve-DashboardPath $ctx 'SwitcherHealth.ps1')
+    $prePath=Resolve-DashboardPath $ctx 'guard-settings.json'
+    if(Test-Path -LiteralPath $prePath -PathType Leaf){
+        $preSettings=[IO.File]::ReadAllText($prePath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
+        $GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
+    }
+    . (Resolve-DashboardPath $ctx 'SwitcherHealth.ps1') -MaintenanceTrustRoot ([string]$ctx['TrustRoot'])
 }
 New-Item -ItemType Directory -Path $RunDirectory -Force|Out-Null
 $snapshot=New-DashboardSnapshot $RunId $Mode $CheckId
@@ -198,7 +215,10 @@ if($fx.Schema -ne 1 -or $fx.Status -cnotin @('pass','configured') -or ($fx.Group
             $active=@(Get-NetFirewallRule -PolicyStore ActiveStore -Group $fx.Group -ErrorAction Stop|Where-Object {$_.Name -in $expected.Name})
             $module=Resolve-DashboardPath $ctx 'FirefoxProxy.ps1'
             $ready=$false
-            if([string]$fx.ProxyModuleHash -cmatch '^[A-F0-9]{64}$'){$fxSt=[IO.File]::Open($module,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);try{$sha=[Security.Cryptography.SHA256]::Create();try{$fxAct=([BitConverter]::ToString($sha.ComputeHash($fxSt))).Replace('-','')}finally{$sha.Dispose()};if($fxAct -ceq [string]$fx.ProxyModuleHash){. $module;$ready=(Get-ClaudeFirefoxProxyStatus $settings -TrustRoot ([string]$ctx['TrustRoot']) -StateRoot ([string]$ctx['StateRoot'])).Healthy}}finally{$fxSt.Dispose()}}
+            if([string]$fx.ProxyModuleHash -cmatch '^[A-F0-9]{64}$'){
+                $fxPinned=Get-ClaudePinnedModuleBlock $module ([string]$fx.ProxyModuleHash) -CaseSensitiveHash
+                try{. $fxPinned.Block;$ready=(Get-ClaudeFirefoxProxyStatus $settings -TrustRoot ([string]$ctx['TrustRoot']) -StateRoot ([string]$ctx['StateRoot'])).Healthy}finally{$fxPinned.Stream.Dispose()}
+            }
             $fxObserved=@{Present=$true;Expected=$expected.Count;Total=$active.Count;Enabled=@($active|Where-Object {$_.Enabled -eq 'True' -and $_.Action -eq 'Block' -and $_.Direction -eq 'Outbound'}).Count;PolicyMatches=((Get-FileHash -LiteralPath $fx.PolicyPath).Hash -eq $fx.PolicyHash);ProxyHealthy=$ready;VerifiedUtc=$fx.TimeUtc}
         }
     }catch{$fxObserved=@{Present=$true;CollectionError=$true;VerifiedUtc='未确认'}}

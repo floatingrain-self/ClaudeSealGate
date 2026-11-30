@@ -6,16 +6,15 @@ $OutputRoot=Initialize-CGRegressionOutput $OutputRoot $Tag $Source
 $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 
 # --- R4-01: YAML 键必须区分大小写 ---
 # 解析器用 -match 时，`Proxy:` 会被当作受管监听器的 proxy 字段，而核心的 YAML
 # 解码器（大小写敏感）看到的是一个完全不同的键，于是"专用监听器走 CG"的检查
 # 通过、实际生效的是另一份映射。根键重复检测同样不能把 Port:/port: 当重复。
-Check 'R4-01: ClashProxy rejects case-variant listener keys and keeps case-distinct root keys' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-01: ClashProxy rejects case-variant listener keys and keeps case-distinct root keys' {
     . (Join-Path $Source 'ClashProxy.ps1')
     $S=[pscustomobject]@{ProxyPort=17897;ClashListenerName='ClaudeGuard';ClashGroupName='CG';ClashServiceMode=$true}
     $hdr=@('mode: rule','external-controller-pipe: \\.\pipe\verge-mihomo-sidecar-release-abc123','find-process-mode: strict')
@@ -58,7 +57,7 @@ Check 'R4-01: ClashProxy rejects case-variant listener keys and keeps case-disti
 # --- R4-02: GuardContext 不依赖 $PSScriptRoot 读外部清单，从空作用域加载也不能抛 ---
 # 运行期不得动态读取未封印的外部 seal-manifest.json，也不得对可能为空的 $PSScriptRoot 调用 Split-Path。
 # 否则从 -Command / Invoke-Expression / 模块作用域 dot-source 时既可能崩溃，又可能被外部文件绕过隔离检查。
-Check 'R4-02: Assert-CGDistinctRoots survives an empty PSScriptRoot and ignores external seal-manifest' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-02: Assert-CGDistinctRoots survives an empty PSScriptRoot and ignores external seal-manifest' {
     $ctxPath=Join-Path $Source 'GuardContext.ps1'
     $text=[IO.File]::ReadAllText($ctxPath,[Text.Encoding]::UTF8)
     Assert ($text -notmatch 'Join-Path[^\r\n]*seal-manifest\.json' -and $text -notmatch 'Split-Path\s+\$PSScriptRoot') 'R4-02: GuardContext.ps1 still reads external seal-manifest.json or calls Split-Path $PSScriptRoot'
@@ -85,7 +84,7 @@ try { Assert-CGDistinctRoots -Code '$c' -Trust '$t' -State '$s' -User '$u' -Mode
 # --- R4-03: legacy 绑定摘要必须与严格校验的大小写约定一致 ---
 # BitConverter.ToString 输出大写，而 Test-CGInstallBinding 只接受小写 hex。
 # 不一致时同一绑定对象能过 Assert-CGInstallBinding，却在 Write-CGInstallBinding 处被判 malformed。
-Check 'R4-03: legacy binding ids are lowercase so strict validation accepts them' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-03: legacy binding ids are lowercase so strict validation accepts them' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     $rtText=[IO.File]::ReadAllText((Join-Path $Source 'GuardRuntime.ps1'),[Text.Encoding]::UTF8)
@@ -121,7 +120,7 @@ Check 'R4-03: legacy binding ids are lowercase so strict validation accepts them
 # --- R4-04: 绑定读取必须把属性核验、长度上界与读取绑到同一句柄 ---
 # 分三次按路径打开时，成员可在检查与读取之间被换成硬链接或超大文件，
 # 长度上界也会读到过期的 FileInfo 快照。
-Check 'R4-04: Read-CGInstallBinding validates and reads through one bounded handle' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-04: Read-CGInstallBinding validates and reads through one bounded handle' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     $ibText=[IO.File]::ReadAllText((Join-Path $Source 'InstallBinding.ps1'),[Text.Encoding]::UTF8)
@@ -169,7 +168,7 @@ Check 'R4-04: Read-CGInstallBinding validates and reads through one bounded hand
 }
 
 # --- R4-05: DashboardPaths 盘符根 containment 与嵌套校验 ---
-Check 'R4-05: DashboardPaths handles drive roots cleanly and rejects nested drive roots' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-05: DashboardPaths handles drive roots cleanly and rejects nested drive roots' {
     . (Join-Path $Source 'DashboardPaths.ps1')
     $dp=New-DashboardPaths -InstallBase 'C:\'
     $resolved=Resolve-DashboardPath $dp 'guard-settings.json'
@@ -186,7 +185,7 @@ Check 'R4-05: DashboardPaths handles drive roots cleanly and rejects nested driv
 }
 
 # --- R4-06: Test-SwitcherLaunch 四根分离上下文支持 ---
-Check 'R4-06: Test-SwitcherLaunch requires -Context for separated roots and forwards -Context cleanly' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-06: Test-SwitcherLaunch requires -Context for separated roots and forwards -Context cleanly' {
     . (Join-Path $Source 'GuardContext.ps1')
     . (Join-Path $Source 'InstallBinding.ps1')
     . (Join-Path $Source 'SwitcherHealth.ps1')
@@ -213,8 +212,8 @@ Check 'R4-06: Test-SwitcherLaunch requires -Context for separated roots and forw
 }
 
 # --- R4-07: Setup YAML 解析边界与 Step 8 回滚保护 ---
-Check 'R4-07: Setup YAML helpers handle quoted comments, now-before-name, flow #/commas, and safe task rollback' {
-    $setupPath=Join-Path $PSScriptRoot '..\..\scripts\Setup.ps1'
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-07: Setup YAML helpers handle quoted comments, now-before-name, flow #/commas, and safe task rollback' {
+    $setupPath=Join-Path $PSScriptRoot '..\..\scripts\Setup.Legacy.ps1'
     $tokens=$null;$errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile($setupPath,[ref]$tokens,[ref]$errors)
     Assert ($errors.Count -eq 0) 'R4-07: Setup.ps1 parse error'
@@ -256,7 +255,7 @@ proxy-groups:
 }
 
 # --- R4-08: Install.ps1 盘符根嵌套拒绝与 bodyguard v2rayN stamp ---
-Check 'R4-08: Install.ps1 rejects drive-root nesting and Get-ClaudeGuardProxyStamp ignores ClashServiceMode in v2rayN' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-08: Install.ps1 rejects drive-root nesting and Get-ClaudeGuardProxyStamp ignores ClashServiceMode in v2rayN' {
     $installPath=Join-Path $PSScriptRoot '..\..\scripts\Install.ps1'
     $pkgPath=Split-Path $Source -Parent
     $s1=New-IsoDir 'r408-s1';$u1=New-IsoDir 'r408-u1'
@@ -278,7 +277,7 @@ Check 'R4-08: Install.ps1 rejects drive-root nesting and Get-ClaudeGuardProxySta
 }
 
 # --- R4-09: Reseal 幂等预演与 source-map.json 严格 2 空格缩进 ---
-Check 'R4-09: Reseal dry-run reports already-current on GuardEnrollment format and source-map uses true 2-space indent' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'R4-09: Reseal dry-run reports already-current on GuardEnrollment format and source-map uses true 2-space indent' {
     $resealPath=Join-Path $PSScriptRoot '..\..\scripts\Reseal.ps1'
     $smPath=Join-Path $PSScriptRoot '..\..\config\source-map.json'
     $smBytes=[IO.File]::ReadAllBytes($smPath)
@@ -312,7 +311,4 @@ Check 'R4-09: Reseal dry-run reports already-current on GuardEnrollment format a
     Assert (-not $res.Applied -and $res.Reason -ceq 'already-current' -and $res.Changes -eq 0) ('R4-09: Reseal dry-run reported false drift: '+$res.Reason+' Changes='+$res.Changes)
 }
 
-$result=@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

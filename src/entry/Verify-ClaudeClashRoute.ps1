@@ -28,13 +28,15 @@ try{
    if($shAct -cne $shExp){throw 'Pinned verification module changed'}
    $held.Add($shSt)
   }catch{$shSt.Dispose();throw}
-  . $shPath
+  $GuardMaintenanceQueryModuleHash=[string]$s.GuardMaintenanceQueryModuleHash
+  . $shPath -MaintenanceTrustRoot $trustPath
  }else{
   $shProp=$s.PSObject.Properties['SwitcherHealthModuleHash']
   $shPath=Join-Path $codePath 'SwitcherHealth.ps1'
   $shSt=Open-ClaudeSealedModuleStream $shPath $(if($shProp){[string]$shProp.Value}else{''}) -CaseSensitiveHash
   $held.Add($shSt)
-  . $shPath
+  $GuardMaintenanceQueryModuleHash=[string]$s.GuardMaintenanceQueryModuleHash
+  . $shPath -MaintenanceTrustRoot $trustPath
  }
  if($hasExplicitRoots){
   foreach($ctxMod in @(
@@ -47,7 +49,7 @@ try{
  foreach($verMod in @(
   @{Name='ClashProxy.ps1';Field='ClashModuleHash';Load=$true},
   @{Name='ClashService.ps1';Field='ClashServiceModuleHash';Load=$false},
-  @{Name='GuardBoundary.ps1';Field='BoundaryModuleHash';Load=$true}
+  @{Name='GuardBoundaryQuery.ps1';Field='GuardBoundaryQueryModuleHash';Load=$true}
  )){$prop=$s.PSObject.Properties[$verMod.Field];$p=Join-Path $codePath $verMod.Name;$st=Open-ClaudeSealedModuleStream $p $(if($prop){[string]$prop.Value}else{''}) -CaseSensitiveHash;$held.Add($st);if($verMod.Load){. $p}}
  $proof=Invoke-ClaudeClashServiceBridge $s 'Probe' $null -TrustRoot $trustPath -StateRoot $statePath
  if($proof.Status -ne 'observed'){throw ('Owned route probe: '+$proof.Code)}

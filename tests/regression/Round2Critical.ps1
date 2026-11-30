@@ -7,9 +7,8 @@ $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 function Run-PsChild([string[]]$ArgList){
@@ -27,7 +26,7 @@ function Run-PsChild([string[]]$ArgList){
 }
 
 # --- REV-CRIT-01: Separated DashboardPanelProbe loads GuardContext at script scope and enforces module seals ---
-Check 'REV-CRIT-01: DashboardPanelProbe loads Context modules in script scope and rejects tampered seal in separated mode' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-CRIT-01: DashboardPanelProbe loads Context modules in script scope and rejects tampered seal in separated mode' {
     $base01=New-IsoDir 'rc01'
     $c01=Join-Path $base01 'code'; $t01=Join-Path $base01 'trust'; $s01=Join-Path $base01 'state'; $u01=Join-Path $base01 'user'
     foreach($d in @($c01,$t01,$s01,$u01)){New-Item -ItemType Directory -Path $d -Force|Out-Null}
@@ -42,6 +41,7 @@ Check 'REV-CRIT-01: DashboardPanelProbe loads Context modules in script scope an
     $settingsObj=[pscustomobject]@{
         Schema=1; Mode='v2rayN'; ProxyPort=17897
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $c01 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $c01 'GuardMaintenanceQuery.ps1'))
         GuardContextModuleHash=(Get-Sha (Join-Path $c01 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $c01 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $c01 'InstallBinding.ps1'))
@@ -69,7 +69,7 @@ Check 'REV-CRIT-01: DashboardPanelProbe loads Context modules in script scope an
 }
 
 # --- REV-CRIT-02: Invoke-Switch refuses reparse $DATA and preserves $DATA + backup across failed switch + retry ---
-Check 'REV-CRIT-02: claude-switch Invoke-Switch stages safely and rolls back $DATA before updating current.txt' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-CRIT-02: claude-switch Invoke-Switch stages safely and rolls back $DATA before updating current.txt' {
     $swBase=New-IsoDir 'rc02'
     $code02=Join-Path $swBase 'code'; $appdata02=Join-Path $swBase 'appdata'; $outside02=Join-Path $swBase 'outside'
     foreach($d in @($code02,$appdata02,$outside02)){New-Item -ItemType Directory -Path $d -Force|Out-Null}
@@ -90,15 +90,14 @@ Check 'REV-CRIT-02: claude-switch Invoke-Switch stages safely and rolls back $DA
     $harness02=Join-Path $code02 'claude-switch-lib.ps1'
     [IO.File]::WriteAllText($harness02,$libPart,(New-Object Text.UTF8Encoding($true)))
 
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $swBase -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $swBase -Force
     $gs02=[pscustomobject]@{
         Schema=1
         GuardContextModuleHash=(Get-Sha (Join-Path $swBase 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $swBase 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $swBase 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $swBase 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $swBase 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Get-Sha (Join-Path $swBase 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=(Get-Sha (Join-Path $swBase 'ClaudeEntry.ps1'))
     }
@@ -160,7 +159,7 @@ $r | ConvertTo-Json -Compress | Set-Content -LiteralPath $OutFile -Encoding UTF8
 }
 
 # --- REV-CRIT-03: Get-ClaudeClashConfigSpec rejects non-owned dup port / flow item / missing port ---
-Check 'REV-CRIT-03: Get-ClaudeClashConfigSpec rejects non-owned duplicate port, flow mapping, and missing port' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-CRIT-03: Get-ClaudeClashConfigSpec rejects non-owned duplicate port, flow mapping, and missing port' {
     . (Join-Path $Source 'ClashProxy.ps1')
     $s=[pscustomobject]@{ClashServiceMode=$true;ClashListenerName='ClaudeGuard';ProxyPort=17897;ClashGroupName='CG'}
 
@@ -235,17 +234,16 @@ rules:
 }
 
 # --- REV-CRIT-04: Start-ClaudeProtected.ps1 handles -Role:CLI, -Base:$path, -ValidateOnly:false, and @splat ---
-Check 'REV-CRIT-04: Start-ClaudeProtected parses -Param:Value and @splat parameters without falling back to UserProfile' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-CRIT-04: Start-ClaudeProtected parses -Param:Value and @splat parameters without falling back to UserProfile' {
     $b04=New-IsoDir 'rc04'
-    foreach($n in @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1','Start-ClaudeProtected.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $b04 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $b04 $n) -Force
     $gs04=[pscustomobject]@{
         Schema=1
         GuardContextModuleHash=(Get-Sha (Join-Path $b04 'GuardContext.ps1'))
         GuardRuntimeModuleHash=(Get-Sha (Join-Path $b04 'GuardRuntime.ps1'))
         InstallBindingModuleHash=(Get-Sha (Join-Path $b04 'InstallBinding.ps1'))
         SwitcherHealthModuleHash=(Get-Sha (Join-Path $b04 'SwitcherHealth.ps1'))
+        GuardMaintenanceQueryModuleHash=(Get-Sha (Join-Path $b04 'GuardMaintenanceQuery.ps1'))
         FirefoxProxyModuleHash=(Get-Sha (Join-Path $b04 'FirefoxProxy.ps1'))
         ClaudeEntryModuleHash=(Get-Sha (Join-Path $b04 'ClaudeEntry.ps1'))
     }
@@ -275,7 +273,7 @@ $sp = @{ Role='CLI'; ValidateOnly='false'; Base=$Base }
 }
 
 # --- REV-CRIT-05: DashboardNodes handles underscored top-level sections and leading "- proxies: [...]" flow rewrites ---
-Check 'REV-CRIT-05: DashboardNodes isolates proxy_providers/rule_providers and preserves leading dash when rewriting flow proxies' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-CRIT-05: DashboardNodes isolates proxy_providers/rule_providers and preserves leading dash when rewriting flow proxies' {
     . (Join-Path $Source 'DashboardNodes.ps1')
     $d05=New-IsoDir 'rc05'
     $cfg05=Join-Path $d05 'nodes.yaml'
@@ -312,13 +310,11 @@ Check 'REV-CRIT-05: DashboardNodes isolates proxy_providers/rule_providers and p
 }
 
 # --- REV-CRIT-06: Set-GuardMaintenance locks CodeRoot to $PSScriptRoot and Watch-ClaudeGuard refuses unverified/linked StateRoot writes ---
-Check 'REV-CRIT-06: Set-GuardMaintenance enforces CodeRoot == $PSScriptRoot and Watch-ClaudeGuard refuses linked/non-existent fallback writes' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'REV-CRIT-06: Set-GuardMaintenance enforces CodeRoot == $PSScriptRoot and Watch-ClaudeGuard refuses linked/non-existent fallback writes' {
     $b06=New-IsoDir 'rc06'
     $c06=Join-Path $b06 'code'; $evil06=Join-Path $b06 'evil'; $t06=Join-Path $b06 'trust'; $s06=Join-Path $b06 'state'; $u06=Join-Path $b06 'user'
     foreach($d in @($c06,$evil06,$t06,$s06,$u06)){New-Item -ItemType Directory -Path $d -Force|Out-Null}
-    foreach($n in @('Set-GuardMaintenance.ps1','Watch-ClaudeGuard.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','SwitcherHealth.ps1','GuardContinuity.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination (Join-Path $c06 $n) -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination (Join-Path $c06 $n) -Force
     . (Join-Path $c06 'GuardContext.ps1')
     . (Join-Path $c06 'GuardRuntime.ps1')
     . (Join-Path $c06 'InstallBinding.ps1')
@@ -342,7 +338,4 @@ Check 'REV-CRIT-06: Set-GuardMaintenance enforces CodeRoot == $PSScriptRoot and 
     Assert (@(Get-ChildItem -LiteralPath $jTarget06 -Force).Count -eq 0) 'Watch-ClaudeGuard created directory or status file through junction StateRoot'
 }
 
-$result=@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

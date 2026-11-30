@@ -8,15 +8,31 @@ $InstallBase=[string]$ctx['StateRoot']
 $started=[datetime]::UtcNow.ToString('o');$code='inspection-failed';$held=New-Object Collections.Generic.List[object];$mutex=$null;$ownsLock=$false
 function Read-PinnedDashboardBlock([string]$Name,[string]$Expected){
  if($Expected -cnotmatch '^[A-F0-9]{64}$'){throw 'Unverified module digest'}
- $path=if($Name -in @('SwitcherHealth.ps1','GuardContinuity.ps1','Verify-ClaudeClashRoute.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1')){Resolve-DashboardPath $ctx $Name}else{Join-Path $InstallBase $Name};$stream=[IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);$held.Add($stream)
- $sha=[Security.Cryptography.SHA256]::Create();try{$actual=[BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','')}finally{$sha.Dispose()}
- if($actual -cne $Expected){throw 'Pinned module changed'}
- $tokens=$null;$errors=$null;$ast=[Management.Automation.Language.Parser]::ParseFile($path,[ref]$tokens,[ref]$errors);if($errors.Count){throw 'Invalid module'};$ast.GetScriptBlock()
+ $path=if($Name -in @('SwitcherHealth.ps1','GuardContinuity.ps1','Verify-ClaudeClashRoute.ps1','GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1')){Resolve-DashboardPath $ctx $Name}else{Join-Path $InstallBase $Name}
+ if(-not(Get-Command Get-ClaudePinnedModuleBlock -CommandType Function -ErrorAction SilentlyContinue)){throw 'Verified module loader unavailable'}
+ try{$pinned=Get-ClaudePinnedModuleBlock $path $Expected -CaseSensitiveHash}catch{throw 'Pinned module changed'}
+ $held.Add($pinned.Stream)
+ $pinned.Block
 }
 New-Item -ItemType Directory -Path $RunDirectory -Force|Out-Null
 try{
  $settings=Get-Content -LiteralPath (Resolve-DashboardPath $ctx 'guard-settings.json') -Raw -Encoding UTF8|ConvertFrom-Json
- . (Read-PinnedDashboardBlock 'SwitcherHealth.ps1' $settings.SwitcherHealthModuleHash)
+ $healthPath=Resolve-DashboardPath $ctx 'SwitcherHealth.ps1'
+ $healthHash=[string]$settings.SwitcherHealthModuleHash
+ if($healthHash -cnotmatch '^[A-F0-9]{64}$'){throw 'Unverified module digest'}
+ $healthStream=[IO.File]::Open($healthPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+ $held.Add($healthStream)
+ $sha=[Security.Cryptography.SHA256]::Create();try{$actual=([BitConverter]::ToString($sha.ComputeHash($healthStream))).Replace('-','')}finally{$sha.Dispose()}
+ if($actual -cne $healthHash){throw 'Pinned module changed'}
+ $healthStream.Position=0
+ $healthReader=New-Object IO.StreamReader($healthStream,[Text.Encoding]::UTF8,$true,$true)
+ $healthText=$healthReader.ReadToEnd()
+ $healthTokens=$null;$healthErrors=$null
+ $healthAst=[Management.Automation.Language.Parser]::ParseInput($healthText,$healthPath,[ref]$healthTokens,[ref]$healthErrors)
+ if($healthErrors.Count){throw 'Pinned module changed'}
+ $GuardMaintenanceQueryModuleHash=[string]$settings.GuardMaintenanceQueryModuleHash
+ . $healthAst.GetScriptBlock() -MaintenanceTrustRoot ([string]$ctx['TrustRoot'])
+ if(-not(Get-Command Get-ClaudePinnedModuleBlock -CommandType Function -ErrorAction SilentlyContinue)){throw 'Verified module loader unavailable'}
  . (Read-PinnedDashboardBlock 'GuardContinuity.ps1' $settings.ContinuityModuleHash)
  $guardCtx=$null
  if($ctx['Mode'] -ceq 'separated'){

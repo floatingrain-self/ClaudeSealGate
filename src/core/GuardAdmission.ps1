@@ -1,4 +1,5 @@
-﻿# Read-only admission, bounded discovery and file identity. No approval writes.
+﻿# Trust query contract: read-only admission, bounded discovery and file identity.
+# No approval writes, maintenance actions, task control, or trust publication.
 function Test-ClaudeAdmissionContained([string]$Path,[string]$Root){
  try{$p=[IO.Path]::GetFullPath($Path);$r=[IO.Path]::GetFullPath($Root).TrimEnd('\')+'\';return ($p.StartsWith($r,[StringComparison]::OrdinalIgnoreCase) -and -not $p.StartsWith('\\'))}catch{return $false}
 }

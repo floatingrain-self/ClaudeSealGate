@@ -19,7 +19,7 @@ $watch=[Diagnostics.Stopwatch]::StartNew()
 $launchLock=$null
 try{
     $settingsPath=Join-Path $trustPath 'guard-settings.json'
-    if(-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)){throw ('Guard settings missing: '+$settingsPath)}
+    if(-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)){throw ('deployment-missing: 请先运行项目 scripts\SetupUI.ps1 完成环境检查与部署；不会自动下载依赖。Guard settings missing: '+$settingsPath)}
     $settings=[IO.File]::ReadAllText($settingsPath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
     $shProp=$settings.PSObject.Properties['SwitcherHealthModuleHash']
     $shExp=if($shProp){[string]$shProp.Value}else{''}
@@ -29,13 +29,15 @@ try{
     try{
         $sha=[Security.Cryptography.SHA256]::Create();try{$shAct=([BitConverter]::ToString($sha.ComputeHash($shSt))).Replace('-','')}finally{$sha.Dispose()}
         if($shAct -cne $shExp){throw ('Module seal differs: '+$shPath)}
-        . $shPath
+        $GuardMaintenanceQueryModuleHash=[string]$settings.GuardMaintenanceQueryModuleHash
+        . $shPath -MaintenanceTrustRoot $trustPath
     }finally{$shSt.Dispose()}
     foreach($mod in @(
         @{Name='GuardContext.ps1';Field='GuardContextModuleHash'},
         @{Name='GuardRuntime.ps1';Field='GuardRuntimeModuleHash'},
         @{Name='InstallBinding.ps1';Field='InstallBindingModuleHash'},
         @{Name='ClaudeEntry.ps1';Field='ClaudeEntryModuleHash'},
+        @{Name='GuardBoundaryQuery.ps1';Field='GuardBoundaryQueryModuleHash'},
         @{Name='GuardBoundary.ps1';Field='BoundaryModuleHash'}
     )){
         $prop=$settings.PSObject.Properties[$mod.Field]

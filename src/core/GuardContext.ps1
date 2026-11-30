@@ -18,6 +18,7 @@ $script:CGMembers = @{
         'DashboardRtcProbe.ps1','DashboardWorker.ps1','SwitcherUI.ps1',
         'DashboardPaths.ps1','DashboardNodes.ps1',
         'GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1',
+        'GuardContracts.ps1','GuardStateStore.ps1','GuardModuleLoader.ps1','GuardCoordination.ps1','GuardQuery.ps1','GuardStateQuery.ps1','GuardEntryQuery.ps1','GuardBoundaryQuery.ps1','GuardBoundaryEvidence.ps1','GuardMaintenanceQuery.ps1','GuardProxyQuery.ps1','GuardTaskControl.ps1','GuardTrustPublisher.ps1','Get-DependencyEvidence.ps1',
         'ClaudeGuardWatchdogHost.exe'
     )
     Trust = @(
@@ -32,10 +33,10 @@ $script:CGMembers = @{
         'clash-route-proof.json','clash-route-proof.json.previous',
         'dashboard-history.json','dashboard-last-full.json','dashboard-ui-status.json',
         'dashboard-theme.txt',
-        'current.txt','last-check.txt','lastip.txt','proxy-mode.txt','claude-switch.log','.claude-admission.lock'
+        'current.txt','last-check.txt','lastip.txt','claude-switch.log','.claude-admission.lock'
     )
     User = @(
-        'accounts','backups'
+        'accounts'
     )
 }
 
@@ -304,7 +305,7 @@ function Assert-CGDistinctRoots {
     # strict：必须保证状态目录不会成为可执行模块来源；如果 StateRoot 里存在可执行模块，拒绝加载。
     # 运行期只信受 GuardContextModuleHash 封印的内置列表，绝不读取未封印的外部文件；
     # 离线检查 Test-Source.ps1 负责校验该列表与 config/seal-manifest.json 保持一致。
-    $stateModules = @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','GuardBoundary.ps1','GuardAdmission.ps1','GuardRouteRecovery.ps1','GuardEnrollment.ps1','GuardContinuity.ps1','Update-GuardProtection.ps1','ClashProxy.ps1','ClashService.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1','claude-bodyguard.ps1','Set-GuardMaintenance.ps1','Watch-ClaudeGuard.ps1','WebRTCProbe.ps1','Verify-ClaudeClashRoute.ps1','claude-switch.ps1','Start-ClaudeProtected.ps1','Start-ClaudeFirefox.ps1','DashboardModel.ps1','DashboardPaths.ps1','DashboardNodes.ps1','DashboardPanelModel.ps1','DashboardPanelProbe.ps1','DashboardAction.ps1','DashboardRtcProbe.ps1','DashboardProbe.ps1','DashboardWorker.ps1','SwitcherUI.ps1','ClaudeGuardWatchdogHost.exe')
+    $stateModules = @('GuardContext.ps1','GuardRuntime.ps1','InstallBinding.ps1','GuardBoundary.ps1','GuardAdmission.ps1','GuardRouteRecovery.ps1','GuardEnrollment.ps1','GuardContinuity.ps1','Update-GuardProtection.ps1','ClashProxy.ps1','ClashService.ps1','SwitcherHealth.ps1','FirefoxProxy.ps1','ClaudeEntry.ps1','claude-bodyguard.ps1','Set-GuardMaintenance.ps1','Watch-ClaudeGuard.ps1','WebRTCProbe.ps1','Verify-ClaudeClashRoute.ps1','claude-switch.ps1','Start-ClaudeProtected.ps1','Start-ClaudeFirefox.ps1','DashboardModel.ps1','DashboardPaths.ps1','DashboardNodes.ps1','DashboardPanelModel.ps1','DashboardPanelProbe.ps1','DashboardAction.ps1','DashboardRtcProbe.ps1','DashboardProbe.ps1','DashboardWorker.ps1','SwitcherUI.ps1','GuardContracts.ps1','GuardStateStore.ps1','GuardModuleLoader.ps1','GuardCoordination.ps1','GuardQuery.ps1','GuardStateQuery.ps1','GuardEntryQuery.ps1','GuardBoundaryQuery.ps1','GuardBoundaryEvidence.ps1','GuardMaintenanceQuery.ps1','GuardProxyQuery.ps1','GuardTaskControl.ps1','GuardTrustPublisher.ps1','Get-DependencyEvidence.ps1','ClaudeGuardWatchdogHost.exe')
     foreach ($name in $stateModules) {
         if (Test-Path -LiteralPath (Join-Path $State $name) -PathType Leaf) {
             throw ('strict StateRoot contains an executable module: ' + $name)

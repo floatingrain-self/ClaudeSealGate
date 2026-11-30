@@ -8,9 +8,8 @@ $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Import-AstFunctions([string]$FilePath,[string[]]$Names){
     $tokens=$null;$errors=$null
@@ -25,7 +24,7 @@ function Import-AstFunctions([string]$FilePath,[string[]]$Names){
 }
 
 # --- I2: Node tab theme refresh preserves selection ---
-Check 'I2: SwitcherUI node colors refresh on theme change without resetting NodeList.ItemsSource' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I2: SwitcherUI node colors refresh on theme change without resetting NodeList.ItemsSource' {
     $uiPath=Join-Path $Source 'SwitcherUI.ps1'
     $tokens=$null;$errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile($uiPath,[ref]$tokens,[ref]$errors)
@@ -40,7 +39,7 @@ Check 'I2: SwitcherUI node colors refresh on theme change without resetting Node
 }
 
 # --- I9: Startup dashboard-theme.txt hardened read ---
-Check 'I9: Read-DashboardTheme enforces size bound and reads valid theme cleanly' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I9: Read-DashboardTheme enforces size bound and reads valid theme cleanly' {
     $uiPath=Join-Path $Source 'SwitcherUI.ps1'
     $iso=New-IsoDir 'i9-theme'
     Import-AstFunctions $uiPath @('Read-DashboardTheme')
@@ -57,7 +56,7 @@ Check 'I9: Read-DashboardTheme enforces size bound and reads valid theme cleanly
 }
 
 # --- I10: SwitcherHealth & GuardRouteRecovery StateRoot defaults ---
-Check 'I10: Test-SwitcherLaunch supports separated Context and GuardRouteRecovery honors StateRoot defaults' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I10: Test-SwitcherLaunch supports separated Context and GuardRouteRecovery honors StateRoot defaults' {
     $shPath=Join-Path $Source 'SwitcherHealth.ps1'
     $grPath=Join-Path $Source 'GuardRouteRecovery.ps1'
     $tokens=$null;$errors=$null
@@ -73,7 +72,7 @@ Check 'I10: Test-SwitcherLaunch supports separated Context and GuardRouteRecover
 }
 
 # --- I14: ClashProxy rejects non-decimal / hex / octal sibling ports ---
-Check 'I14: Get-ClaudeClashConfigSpec rejects non-decimal sibling listener ports' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I14: Get-ClaudeClashConfigSpec rejects non-decimal sibling listener ports' {
     . (Join-Path $Source 'ClashProxy.ps1')
     $settings=[pscustomobject]@{ClashListenerName='claude-http';ProxyPort=17899;ClashGroupName='ClaudeFixed';ClashServiceMode=$false}
     $mkYaml={param([string]$ExtraPort) @"
@@ -101,8 +100,8 @@ rules:
 }
 
 # --- I18 & M9a: Setup Write-JsonAtomic, task rollback & -join ---
-Check 'I18+M9a: Setup Write-JsonAtomic is atomic, Step 8 records task rollback, and foreign rules use comma join' {
-    $setupPath=Join-Path $scriptsRoot 'Setup.ps1'
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I18+M9a: Setup Write-JsonAtomic is atomic, Step 8 records task rollback, and foreign rules use comma join' {
+    $setupPath=Join-Path $scriptsRoot 'Setup.Legacy.ps1'
     $text=[IO.File]::ReadAllText($setupPath,[Text.Encoding]::UTF8)
     Assert ($text -notmatch '-join\s+""\s*,\s*""') 'Setup.ps1 still contains malformed -join "", ""'
     Assert ($text -match '\$setupTaskTouched\s*=\s*\$true' -and $text -match 'Register-ScheduledTask[^\r\n]*-Xml\s+\$setupPriorTaskXml') 'Setup.ps1 missing Step 8 scheduled task rollback'
@@ -118,8 +117,8 @@ Check 'I18+M9a: Setup Write-JsonAtomic is atomic, Step 8 records task rollback, 
 }
 
 # --- I19: Setup Get-ClashSelectedNode & Get-ClashGroupMembers ---
-Check 'I19: Setup YAML helpers honor current profile, quoted scalars, and 2-space indented proxy-groups' {
-    $setupPath=Join-Path $scriptsRoot 'Setup.ps1'
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I19: Setup YAML helpers honor current profile, quoted scalars, and 2-space indented proxy-groups' {
+    $setupPath=Join-Path $scriptsRoot 'Setup.Legacy.ps1'
     Import-AstFunctions $setupPath @('Remove-SetupYamlComment','Split-SetupYamlFlowList','Unquote-SetupYamlScalar','Get-ClashSelectedNode','Get-ClashGroupMembers')
     $iso=New-IsoDir 'i19-yaml'
     @'
@@ -157,7 +156,7 @@ proxy-groups:
 }
 
 # --- I20 & M9b: Reseal in-memory preview, Browser filter & null ModuleHashes guard ---
-Check 'I20+M9b: Reseal computes preview hashes in memory, filters Browser rules, and guards null ModuleHashes' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I20+M9b: Reseal computes preview hashes in memory, filters Browser rules, and guards null ModuleHashes' {
     $resealPath=Join-Path $scriptsRoot 'Reseal.ps1'
     $text=[IO.File]::ReadAllText($resealPath,[Text.Encoding]::UTF8)
     Assert ($text -notmatch '\$env:TEMP') 'Reseal.ps1 still references $env:TEMP'
@@ -173,7 +172,7 @@ Check 'I20+M9b: Reseal computes preview hashes in memory, filters Browser rules,
 }
 
 # --- I21: Install preflight validates relative paths, ReleaseId & all-4-roots leaf files ---
-Check 'I21: Install.ps1 preflight rejects relative roots, invalid ReleaseId, and leaf file roots' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I21: Install.ps1 preflight rejects relative roots, invalid ReleaseId, and leaf file roots' {
     $installPath=Join-Path $scriptsRoot 'Install.ps1'
     $pkgPath=Split-Path $Source -Parent
     $iso=New-IsoDir 'i21-install'
@@ -200,7 +199,7 @@ Check 'I21: Install.ps1 preflight rejects relative roots, invalid ReleaseId, and
 }
 
 # --- I22: Package-Atomic merge restore, Project trailing slash, Build/Test case sensitivity ---
-Check 'I22: Package-Atomic merges existing perch subdirs, Get-CGPackage accepts trailing slash, Build/Test reject uppercase' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'I22: Package-Atomic merges existing perch subdirs, Get-CGPackage accepts trailing slash, Build/Test reject uppercase' {
     $pkgPath=Split-Path $Source -Parent
     $got=Get-CGPackage ($pkgPath+'\')
     Assert ($got.Manifest.PackageId -ceq ([IO.Path]::GetFileName($pkgPath))) 'Get-CGPackage failed on trailing backslash'
@@ -225,7 +224,7 @@ Check 'I22: Package-Atomic merges existing perch subdirs, Get-CGPackage accepts 
 }
 
 # --- M1..M8: Core, Proxy & UI minor hardening ---
-Check 'M1..M8: Minor hardening across bodyguard, runtime, admission, binding, context, updates, ClashService, and UI' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'M1..M8: Minor hardening across bodyguard, runtime, admission, binding, context, updates, ClashService, and UI' {
     # M1
     Import-AstFunctions (Join-Path $Source 'claude-bodyguard.ps1') @('Get-ClaudeGuardProxyStamp')
     function script:Get-ClaudeServiceProofPath([string]$S){ Join-Path $S 'clash-route-proof.json' }
@@ -296,7 +295,4 @@ Check 'M1..M8: Minor hardening across bodyguard, runtime, admission, binding, co
     Assert (-not $fitCase.NodeInGroup -and -not $fitCase.GuardCompatible) 'M8c: Case-mismatched member accepted'
 }
 
-$result=@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();PublicRequests=0;ProductionActions=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={$rows.Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{PublicRequests=0;ProductionActions=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

@@ -1,0 +1,21 @@
+{
+  "Schema": 1,
+  "Description": "Canonical reason-code catalog for guard runtime results. Codes are emitted by the owning module; consumers must treat unknown codes as unverified.",
+  "Owners": {
+    "GuardAdmission.ps1": ["active", "admission-inventory-needs-review", "admission-settings-missing", "admission-unverified", "ok"],
+    "GuardBoundary.ps1": ["exited"],
+    "GuardBoundaryQuery.ps1": ["admission-unverified", "effective-rules-unverified", "live-strict-tun-unverified", "not-required", "ok", "second-tun-active", "tun-adapter-unverified", "tun-read-failed", "tun-route-unverified", "tun-unverified"],
+    "GuardContinuity.ps1": ["allowed", "attempt-limit", "cooldown", "coordination-busy", "history-unverified", "preflight-changed", "pre-stop-changed", "replacement-present", "restart-suppressed", "start-requested", "stop-unconfirmed", "stop-unverified", "task-transition"],
+    "GuardQuery.ps1": ["active", "admission-unverified"],
+    "GuardRouteRecovery.ps1": ["cancelled-stale-or-deadline", "cancel-pending", "candidate-ready", "idle", "inflight-prerequisite-or-deadline", "pending", "prerequisite-or-backoff", "proof-already-valid", "proof-recovery-required", "proof-refreshed", "proof-valid", "recovery-failed-closed", "start-failed-closed", "worker-failed-closed", "worker-probe"],
+    "InstallBinding.ps1": ["binding-error", "binding-generation", "binding-incomplete", "binding-installid", "binding-linked", "binding-missing", "binding-owner", "binding-owner-mismatch", "binding-package", "binding-package-mismatch", "binding-root", "binding-root-collision", "binding-schema", "binding-tampered", "ok"],
+    "ClashProxy.ps1": ["dedicated-config-unverified", "service-adapter-unverified"],
+    "ClashService.ps1": ["full-check-worker-input-or-execution-failed"],
+    "Verify-ClaudeClashRoute.ps1": ["explicit-verification-failed"],
+    "claude-bodyguard.ps1": ["boundary-worker-deadline", "boundary-worker-failed", "tun-status-unavailable"],
+    "Watch-ClaudeGuard.ps1": ["inspection-failed"],
+    "DashboardRtcProbe.ps1": ["browser-cleanup-unverified", "browser-error", "browser-timeout", "browser-unavailable", "cancelled", "feature-budget", "identity-changed", "not-verified", "observed", "pending", "rtc-collection-error", "rtc-worker-error", "stun-doh-unverified", "timeout", "tun-unverified", "udp-error"],
+    "DashboardPanelProbe.ps1": ["cancelled", "rtc-result-unverified", "rtc-worker-error"],
+    "SwitcherUI.ps1": ["inspection-failed", "timeout"]
+  }
+}

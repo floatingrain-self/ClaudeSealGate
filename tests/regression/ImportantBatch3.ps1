@@ -8,9 +8,8 @@ $native=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.ex
 $work=Join-Path $OutputRoot 'work'
 New-Item -ItemType Directory -Path $work -Force|Out-Null
 
+. (Join-Path $PSScriptRoot '..\Regression.ps1')
 $rows=New-Object Collections.Generic.List[object]
-function Assert($Ok,$Message){if(-not $Ok){throw $Message}}
-function Check($Name,[scriptblock]$Body){try{& $Body;$rows.Add([pscustomobject]@{Name=$Name;Passed=$true;Error=''})}catch{$rows.Add([pscustomobject]@{Name=$Name;Passed=$false;Error=$_.Exception.Message})}}
 function New-IsoDir([string]$Name){$p=Join-Path $work $Name;New-Item -ItemType Directory -Path $p -Force|Out-Null;$p}
 function Get-Sha([string]$Path){(Get-FileHash -LiteralPath $Path -Algorithm SHA256 -ErrorAction Stop).Hash}
 function Has-Utf8Bom([string]$Path){$b=[IO.File]::ReadAllBytes($Path);return ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)}
@@ -32,7 +31,7 @@ function Invoke-ChildPs([string[]]$ArgList,[string]$WorkingDir=''){
 }
 
 # --- IMP-01: Sealed module stream pinning & verification before dot-sourcing ---
-Check 'IMP-01: Open-ClaudeSealedModuleStream pins verified modules and rejects tamper/unpinned loads' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-01: Open-ClaudeSealedModuleStream pins verified modules and rejects tamper/unpinned loads' {
     . (Join-Path $Source 'SwitcherHealth.ps1')
     $d1=New-IsoDir 'imp01-pin'
     $modPath=Join-Path $d1 'DashboardModel.ps1'
@@ -69,9 +68,7 @@ Check 'IMP-01: Open-ClaudeSealedModuleStream pins verified modules and rejects t
 
     # Behaviorally verify FirefoxProxy, ClashProxy, GuardBoundary, GuardContinuity, GuardRouteRecovery, and DashboardPanelProbe fail closed on tampered seals BEFORE dot-sourcing
     $dTamper=New-IsoDir 'imp01-behav'
-    foreach($n in @('FirefoxProxy.ps1','ClashProxy.ps1','GuardBoundary.ps1','GuardContinuity.ps1','GuardRouteRecovery.ps1','SwitcherHealth.ps1','DashboardPanelModel.ps1','DashboardPaths.ps1','DashboardPanelProbe.ps1','DashboardWorker.ps1')){
-        Copy-Item -LiteralPath (Join-Path $Source $n) -Destination $dTamper -Force
-    }
+    Get-ChildItem -LiteralPath $Source -File | Copy-Item -Destination $dTamper -Force
     $pwnFile=Join-Path $dTamper 'dot-sourced-pwn.txt'
     $evilBody="Set-Content -LiteralPath '$pwnFile' -Value 'PWN' -Encoding UTF8`r`n"
     foreach($evilName in @('ClashProxy.ps1','ClashService.ps1','GuardAdmission.ps1')){
@@ -105,7 +102,11 @@ if(`$rSvc.Healthy -or `$rSvc.Code -cne 'service-adapter-unverified' -or (Test-Pa
     Assert ($rcClash.ExitCode -eq 0 -and -not (Test-Path -LiteralPath $pwnClash)) ('ClashProxy failed seal test: '+$rcClash.Output)
 
     # 3) GuardBoundary & GuardContinuity reject tampered GuardAdmission.ps1 before dot-sourcing
+    . (Join-Path $dTamper 'GuardBoundaryQuery.ps1')
     . (Join-Path $dTamper 'GuardBoundary.ps1')
+    # Compose this isolated module by executing its own health facade. Never
+    # hand-construct a trusted marker or reuse a function from $Source.
+    . (Join-Path $dTamper 'SwitcherHealth.ps1')
     . (Join-Path $dTamper 'GuardContinuity.ps1')
     $inv=Get-ClaudeBoundaryInventoryStatus $dTamper ([pscustomobject]@{AdmissionModuleHash=('A'*64)}) $false
     Assert (-not $inv.Healthy -and -not (Test-Path -LiteralPath $pwnFile)) 'GuardBoundary executed tampered GuardAdmission'
@@ -123,8 +124,8 @@ if(`$rSvc.Healthy -or `$rSvc.Code -cne 'service-adapter-unverified' -or (Test-Pa
 }
 
 # --- IMP-27: Setup.ps1 writes guard-continuity-policy.json & ContinuityPolicyHash even under -SkipTask ---
-Check 'IMP-27: Setup.ps1 continuity policy and hash backfill run unconditionally outside SkipTask else branch' {
-    $setupPath=Join-Path $projRoot 'scripts\Setup.ps1'
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-27: Setup.ps1 continuity policy and hash backfill run unconditionally outside SkipTask else branch' {
+    $setupPath=Join-Path $projRoot 'scripts\Setup.Legacy.ps1'
     $tokens=$null;$errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile($setupPath,[ref]$tokens,[ref]$errors)
     Assert (@($errors).Count -eq 0) 'Setup.ps1 has parse errors'
@@ -149,7 +150,7 @@ Check 'IMP-27: Setup.ps1 continuity policy and hash backfill run unconditionally
 }
 
 # --- IMP-28: Reseal.ps1 preserves BOM/no-BOM, detects Sources additions/removals, unique backup dirs, and auto-rollbacks ---
-Check 'IMP-28: Reseal.ps1 preserves BOM vs no-BOM, avoids backup collisions, and rolls back partial failures' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-28: Reseal.ps1 preserves BOM vs no-BOM, avoids backup collisions, and rolls back partial failures' {
     $rCode=New-IsoDir 'r28-code'
     $rTrust=New-IsoDir 'r28-trust'
     Get-ChildItem -LiteralPath $Source -File -Force | Copy-Item -Destination $rCode -Force
@@ -246,7 +247,7 @@ Check 'IMP-28: Reseal.ps1 preserves BOM vs no-BOM, avoids backup collisions, and
 }
 
 # --- IMP-29: Install.ps1 containment, package root check, target hardlink rejection, CodeRoot backup & rollback ---
-Check 'IMP-29: Install.ps1 validates containment and package roots, rejects target links, backs up CodeRoot, and rolls back on failure' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-29: Install.ps1 validates containment and package roots, rejects target links, backs up CodeRoot, and rolls back on failure' {
     $iBase=New-IsoDir 'i29'
     $iCode=Join-Path $iBase 'code'
     $iTrust=Join-Path $iBase 'trust'
@@ -321,7 +322,7 @@ Check 'IMP-29: Install.ps1 validates containment and package roots, rejects targ
 }
 
 # --- IMP-30: Package-Atomic.ps1 handles nested .perch, runs Test-Source, and restores partial move failures ---
-Check 'IMP-30: Package-Atomic handles nested .perch, enforces Test-Source, and preserves partial moved files' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-30: Package-Atomic handles nested .perch, enforces Test-Source, and preserves partial moved files' {
     $mini=Join-Path $projRoot ('.artifacts\b3\'+[guid]::NewGuid().ToString('N').Substring(0,8))
     New-Item -ItemType Directory -Path $mini -Force|Out-Null
     try{
@@ -375,7 +376,7 @@ Check 'IMP-30: Package-Atomic handles nested .perch, enforces Test-Source, and p
 }
 
 # --- IMP-31: Project.ps1 StrictMode/overflow/pattern, Build.ps1 early root checks, Test-Source empty JSON ---
-Check 'IMP-31: Project StrictMode/large number/pattern, Build early rejection, and Test-Source empty JSON work' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-31: Project StrictMode/large number/pattern, Build early rejection, and Test-Source empty JSON work' {
     # 1) StrictMode + optional property + 1e30 + trailing newline pattern check in child PS
     $projEsc=(Join-Path $projRoot 'scripts\Project.ps1').Replace("'","''")
     $strictRes=Invoke-ChildPs @('-NoProfile','-NonInteractive','-Command',@"
@@ -429,7 +430,7 @@ if(-not `$nlFail){throw 'trailing newline accepted'}
 }
 
 # --- IMP-32: Verify corrected regression checks no longer swallow failures ---
-Check 'IMP-32: Corrected false-green checks enforce throws/exits and BOM-less retention' {
+Invoke-CGRegressionCase -Rows $rows -SuccessError -Name 'IMP-32: Corrected false-green checks enforce throws/exits and BOM-less retention' {
     $ctxRaw=[IO.File]::ReadAllText((Join-Path $projRoot 'tests\regression\Context.ps1'),[Text.Encoding]::UTF8)
     Assert ($ctxRaw.Contains('-MaxIterations 1') -and $ctxRaw.Contains('unexpected throw')) 'Context.ps1 P2-4 still allows blind catch pass or -MaxIterations 2'
     Assert ($ctxRaw.Contains('$jCreated -and $jThrew') -and $ctxRaw.Contains('$logJCreated -and $logThrew')) 'Context.ps1 P1-3 or F3 still allows non-throwing pass'
@@ -440,7 +441,4 @@ Check 'IMP-32: Corrected false-green checks enforce throws/exits and BOM-less re
     Assert ($nmRaw.Contains('guard-settings-nobom.json')) 'NodeModel.ps1 does not cover BOM-less settings retention'
 }
 
-$result=[pscustomobject]@{Passed=(@($rows|Where-Object {-not $_.Passed}).Count -eq 0);Assertions=$rows.ToArray();ProductionActions=0;PublicRequests=0}
-$result|ConvertTo-Json -Depth 8|Set-Content -LiteralPath (Join-Path $OutputRoot ($Tag+'.json')) -Encoding UTF8
-$result|Select-Object Passed,@{n='Count';e={@($_.Assertions).Count}}|ConvertTo-Json -Compress
-if(-not $result.Passed){$rows|Where-Object {-not $_.Passed}|ForEach-Object {Write-Output ($_.Name+': '+$_.Error)};exit 1}
+Complete-CGRegression -Tag $Tag -OutputRoot $OutputRoot -Rows $rows.ToArray() -Metadata ([ordered]@{ProductionActions=0;PublicRequests=0}) -Depth 8 -SummaryTag None -OmitReceiptTag

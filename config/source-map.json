@@ -5,7 +5,7 @@
     {
       "Source": "src/core/claude-bodyguard.ps1",
       "Runtime": "claude-bodyguard.ps1",
-      "Sha256": "10C8ACE0F76425E7CCC828190D12CA6D8A8C75553B3892700EF56E1DFC08C4A3",
+      "Sha256": "4076610471739A087B980CC1A2CF28AF26875D171A4299DA79820202BA9FFB3B",
       "OriginalSha256": "82168EEF49315571F0655FAA0B8330738CC4A11FBA53256C2EF1E318B6C72C1A",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -13,15 +13,15 @@
     {
       "Source": "src/core/ClaudeEntry.ps1",
       "Runtime": "ClaudeEntry.ps1",
-      "Sha256": "95F4E02E5FF60BFD2146B19268E8E426CE675D5AF8197E7963F3E2510C89889F",
+      "Sha256": "EC3059E55E3F3DEDDEE5E5AECB0C4B6F09A8B6EF5B30DE043BFE19321CAF6880",
       "OriginalSha256": "CF91B0BED34389184B719468B83C862C1671A9C4EF5D2321D848499E9471838C",
       "Origin": "installed-source-baseline",
-      "Transform": "byte-identical"
+      "Transform": "current-user-path-expression"
     },
     {
       "Source": "src/core/GuardAdmission.ps1",
       "Runtime": "GuardAdmission.ps1",
-      "Sha256": "35CB4FFD6E001A0D7FEDB9DB93C9DAD9824913B7C3A6AD05AC751CD52DFFBF87",
+      "Sha256": "1956355221F86D5BFEF80E2A93BEBC34B644F85724198F8E45DB3D827B73ABE7",
       "OriginalSha256": "E00389E6FDCF241CC7A5A1A780DF9EE9D183EADB5178638F1DD9F96E9043D560",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -29,7 +29,7 @@
     {
       "Source": "src/core/GuardBoundary.ps1",
       "Runtime": "GuardBoundary.ps1",
-      "Sha256": "F4A3977FF6B45614A83885A3F85406CC3F75BBDBEA4089B064CD362B5D0726FD",
+      "Sha256": "4E92A22069D28B443DB636816DEE5586E948817C75842DFEE0B7CDBACDBBD79C",
       "OriginalSha256": "A24CD760E5D2C6E10B5FB202A10AE293C0ADF91F8B67CB0281DBC6E9C354B042",
       "Origin": "installed-source-baseline",
       "Transform": "known-folder-bound-current-user"
@@ -37,7 +37,7 @@
     {
       "Source": "src/core/GuardRouteRecovery.ps1",
       "Runtime": "GuardRouteRecovery.ps1",
-      "Sha256": "8A5F11EB6C8AA29A41B54E51EED32549500D5B47C319AC85F90F0B4A62FFC572",
+      "Sha256": "89B24F82C2AEEE3B9F34D7CED34E856AF3C0969890543F11240DC1369EB69C57",
       "OriginalSha256": "1C8AB853D028F6789D47BE0ACA1D318437D40C71EB0CED0BDEE9D8FD8E5C2D38",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -45,10 +45,10 @@
     {
       "Source": "src/core/SwitcherHealth.ps1",
       "Runtime": "SwitcherHealth.ps1",
-      "Sha256": "C61AB8DBD50CAED43F0CAEB948EC150ABAA3ABCE42FBA19541114BCE1D47ADF5",
+      "Sha256": "3E608544EEB3E9845FF242E549C299E08933082D8DF4AB168A035AFBB8A1F460",
       "OriginalSha256": "D3A9247E1D8AF1CCE1877A88CB706D3310F68D3DA8B30EE1DF6F893AFE6AC5BD",
       "Origin": "installed-source-baseline",
-      "Transform": "byte-identical"
+      "Transform": "current-user-path-expression"
     },
     {
       "Source": "src/proxy/ClashProxy.ps1",
@@ -61,7 +61,7 @@
     {
       "Source": "src/proxy/ClashService.ps1",
       "Runtime": "ClashService.ps1",
-      "Sha256": "CE270A5690866009CF1C98F1C93C429B48B084B508201E43178813884F39D6F4",
+      "Sha256": "1C2BED9864AF9C01EA812CE66643940F24999741C2D75FF719E090CA954D0BF4",
       "OriginalSha256": "548754D4880C6D476BC7CADD3BAC7966DC6DEA4FEBA5B9E87423FF7244BA1EDE",
       "Origin": "installed-source-baseline",
       "Transform": "known-folder-bound-current-user"
@@ -85,7 +85,7 @@
     {
       "Source": "src/updates/GuardEnrollment.ps1",
       "Runtime": "GuardEnrollment.ps1",
-      "Sha256": "183372528719655CBA7E480F7295E1170205A6D2CEA0D84EBADEFA9FB63B47A8",
+      "Sha256": "6788EF4D268E8787924D6009E77D712EAEEAD861CB14091C00395506D1128595",
       "OriginalSha256": "EC3C7B5EEAF246A6170C86F7987D5DE4237159DC50D769E1BE0EB7BBC7C2589B",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -93,7 +93,7 @@
     {
       "Source": "src/updates/Update-GuardProtection.ps1",
       "Runtime": "Update-GuardProtection.ps1",
-      "Sha256": "430B074945C10BB077C7011966995161CC4472CBDAE7087202A3DCA286B863A8",
+      "Sha256": "B40611C5B062ED422BA2F2905BFBCF2F215353ADD7FD6FBE449F045006913060",
       "OriginalSha256": "FDDDA9662B6325235E12DB9467D1C7A59D5EB21043A5DB761343C8422710844C",
       "Origin": "installed-source-baseline",
       "Transform": "current-user-path-expression"
@@ -101,7 +101,7 @@
     {
       "Source": "src/continuity/GuardContinuity.ps1",
       "Runtime": "GuardContinuity.ps1",
-      "Sha256": "8538468E9ED5652B3B798EFD40E98935FA00526A90A7A5F9ACB702D655794881",
+      "Sha256": "3685D9C78EE7D45CD149BA801B127F74A690618DD09F20A28FB90C270A8F0E69",
       "OriginalSha256": "71600EE5AB93F6729B3ECA1112ECDE8AF7D6AF8709DB4F293E9F9A6038B67FDE",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -109,7 +109,7 @@
     {
       "Source": "src/continuity/Set-GuardMaintenance.ps1",
       "Runtime": "Set-GuardMaintenance.ps1",
-      "Sha256": "2C101E954B17706532A5D2B3D9C3166D2448EA487E2771DCBB0743A0E2E73E16",
+      "Sha256": "715FF1DF27A225B3850D366EF6B47A73FBB6B476F0768A6364C5DF33107B3D9A",
       "OriginalSha256": "EA54BA7A07AA66BD6B4AF88C0E0A55AAFF987757C19A083C4A7957E2211CC44F",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -117,7 +117,7 @@
     {
       "Source": "src/continuity/Watch-ClaudeGuard.ps1",
       "Runtime": "Watch-ClaudeGuard.ps1",
-      "Sha256": "C46D0E678BE4E46E1C96C249E73CD5C542661A3B2FF121434D20B0A8210B790A",
+      "Sha256": "9E57FAC84C403C1CB96198A598445C8BDA82785A3331EB840DC50E25BDA891BC",
       "OriginalSha256": "D2B0BA20C972A3B85106FC8C41BF8B8D1D1992831AD410811E4C41FBC6155BC1",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -125,7 +125,7 @@
     {
       "Source": "src/entry/claude-switch.ps1",
       "Runtime": "claude-switch.ps1",
-      "Sha256": "BEC35387EFF0F47ECB10E2B361B2E779B86E076DCADF939998868F44E1B62F18",
+      "Sha256": "1D7F5A169316880AF1B15962A368979D7F6931E40244DFE386F41FE50388D260",
       "OriginalSha256": "DD0FB5FCD0B897BEDEF29882E2CA07880156B568F378664F9C8B1F6A59CD9F2A",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -133,7 +133,7 @@
     {
       "Source": "src/entry/Start-ClaudeFirefox.ps1",
       "Runtime": "Start-ClaudeFirefox.ps1",
-      "Sha256": "0FBA3D4EDCE01DC1EC6F8FD1F037E57AFE7115498EB9DC29674B1813CC1A025B",
+      "Sha256": "9BE8E0614DC14CF242212C8423EA68AC4DEBDFF4CE77191C8FEEE9E7DCC4882A",
       "OriginalSha256": "6945143FE3EEBA0B003E45B2BF34C3BA1B743D3DA657FFEA9D12D52EA1CAD752",
       "Origin": "installed-source-baseline",
       "Transform": "current-user-path-expression"
@@ -141,7 +141,7 @@
     {
       "Source": "src/entry/Start-ClaudeProtected.ps1",
       "Runtime": "Start-ClaudeProtected.ps1",
-      "Sha256": "0091C825CA1A14EDA529D373CBAC4B7D4F7411D7E70C2CD81CFA06B1C4B05761",
+      "Sha256": "18FACAA1810F3BC77A34BFAF11E96165CEBA7BD27D9D5B9158B8E11F5AA5965F",
       "OriginalSha256": "C9F7F888279AC099715089AF616E84835EC91B4FD05ECBF791590F96C682E15B",
       "Origin": "installed-source-baseline",
       "Transform": "current-user-path-expression"
@@ -149,7 +149,7 @@
     {
       "Source": "src/entry/Verify-ClaudeClashRoute.ps1",
       "Runtime": "Verify-ClaudeClashRoute.ps1",
-      "Sha256": "804FC65A46A71D81F9502A0943D8F514FC9853AB04045A2381382EE74DD1D11B",
+      "Sha256": "BD2EB0CDFDEB54C361935671C75827D06A33702AA9D01F0FB7F5D79F2CB3F4A8",
       "OriginalSha256": "3B0D2680417C68B4C62607986D27B60F434D83FDF7580DCA1497D18B67DE4F44",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -157,15 +157,15 @@
     {
       "Source": "src/ui/Dashboard.xaml",
       "Runtime": "Dashboard.xaml",
-      "Sha256": "D7368A979D58F7600E462FB1420BDAC68AD3F0E77BF789F9B78D257F2E5FF318",
-      "OriginalSha256": "96721751F6D965A9F4DB1043B420854CCF01A8656AFC164C032D7816BCA42BA5",
+      "Sha256": "02F4519B07FB15183A67C76EC86688F8CA46851C09DD96477F6C48B98B73DCA4",
+      "OriginalSha256": "96721751F6D965A9F4DB1043A420854CCF01A8656AFC164C032D7816BCA42BA5",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
     },
     {
       "Source": "src/ui/DashboardAction.ps1",
       "Runtime": "DashboardAction.ps1",
-      "Sha256": "5770FFEBD6A29CF08541E8864B24B24A54EA253FCB97C4691616E6250C009F26",
+      "Sha256": "317ED23C4808464B80FFF3D77370F56ED767826141F77A3F3853D881E08195B1",
       "OriginalSha256": "2A53A03CB653F27B9BD31C0A5C3C38E65C469BFD54915B24C4E1509896AC21F0",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -173,7 +173,7 @@
     {
       "Source": "src/ui/DashboardModel.ps1",
       "Runtime": "DashboardModel.ps1",
-      "Sha256": "C178708D7EE73675134EDB1A2EE1F7656939279E58E3D6444A76D344AFEAE099",
+      "Sha256": "911BD1A422916531C761EE40D74ED44B0447012EBC55F165725B62479F559CA2",
       "OriginalSha256": "54A29477ED1DAAE383C9F18EEC2579AC6E8583A00A6E71BD36ED40862C9393EF",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -181,7 +181,7 @@
     {
       "Source": "src/ui/DashboardPanelModel.ps1",
       "Runtime": "DashboardPanelModel.ps1",
-      "Sha256": "B6B197A493092BF5AB8C60A068F1E5DDC1B44F92493A69D4930774D08F22D88C",
+      "Sha256": "5B620D3D9857A445FA0BC7AA0FB797AA2C94DA4D3A62E03924E6BF62DA8D5896",
       "OriginalSha256": "3BB877D260C1C9C3033DF9691CC6249994CD98867ECA12A1C6F1A9E85AB303C9",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -189,7 +189,7 @@
     {
       "Source": "src/ui/DashboardPanelProbe.ps1",
       "Runtime": "DashboardPanelProbe.ps1",
-      "Sha256": "45202E3F0304F868808EB61C5B8178CF63C071FAC125927C49128BAEC36C8FF4",
+      "Sha256": "63033F9C8D003068536244255A60B6EE9AA5D3E5F5E9C2F3F0503D3512CBBA2A",
       "OriginalSha256": "01552A57B6B151F2F90FF08C62907232E14A20D21F7D2B10D0AF10BCEB33BE40",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -197,7 +197,7 @@
     {
       "Source": "src/ui/DashboardProbe.ps1",
       "Runtime": "DashboardProbe.ps1",
-      "Sha256": "4BEB40FE0177D262583FD0B609ADEA409CFFB3A414FB504CFC340B22990364EE",
+      "Sha256": "27E621BE762CC7FD68C52E0F55D8F4CA67B96779D596F5EC9C420B8FF73FA309",
       "OriginalSha256": "0D11E584817CAA89C5E4C8BD4FE74F52F5938BE10F116A10CED580C8668089B7",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -205,7 +205,7 @@
     {
       "Source": "src/ui/DashboardRtcProbe.ps1",
       "Runtime": "DashboardRtcProbe.ps1",
-      "Sha256": "FEF7EC25B2B83770887CF491D4176F0DAE5A798574EED0ABD6B1A4E81E68B92D",
+      "Sha256": "E99B780DF67B885060B7C1B371325A2A65B319CE3AA89F2D4988084AD4761501",
       "OriginalSha256": "A6F53C21774ABCCF5C98FFEBF20C9F93966CC6E94AAAB8CC02A3AAC7064B660C",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -221,7 +221,7 @@
     {
       "Source": "src/ui/SwitcherUI.ps1",
       "Runtime": "SwitcherUI.ps1",
-      "Sha256": "A5D8E04897634E1B0C7DA4BCBD0301754AE0C2CC0016BD87A4DD2B84436CEECF",
+      "Sha256": "9239CEC9629342B5D2F54356207D47BC600C953E89540268EBFC30DE0FEDA66A",
       "OriginalSha256": "B3ABEB8FC92A14F8B7FB0407637108F06D3FDC300607B5A722C5D16942BB8BC3",
       "Origin": "installed-source-baseline",
       "Transform": "byte-identical"
@@ -229,7 +229,7 @@
     {
       "Source": "src/core/GuardContext.ps1",
       "Runtime": "GuardContext.ps1",
-      "Sha256": "8A27FE8E7940EAD2B5E6667B1E55826064D6D7763FE464B017550917D17D087D",
+      "Sha256": "33720E6DBD57113750D6BFECEE8604F590A7620E6C36C42FDB3576967518C11D",
       "OriginalSha256": "36100FC2EE06ACA5F0E3303B572904CE58AB08B13DA25C6AB9A67B3541CDE515",
       "Origin": "m1-state-root-decoupling",
       "Transform": "new-module"
@@ -253,7 +253,7 @@
     {
       "Source": "src/ui/DashboardPaths.ps1",
       "Runtime": "DashboardPaths.ps1",
-      "Sha256": "0593BC98E1A2306B5A2B9A33605BFD96D96DBB728429B9C87AF6E92CA83E9FEF",
+      "Sha256": "E600E761621D7745446EF0462CF88268507C8F354830F73C7A39A2B14C17BB95",
       "OriginalSha256": "3CA432580D1A00F018986776F4509EDAE65E3FE8A8F089704494D58ED0612523",
       "Origin": "project-owned-ui-path-resolver",
       "Transform": "new-module"
@@ -264,6 +264,118 @@
       "Sha256": "589109C41517042A9EE028F0B9ACE626554D9A98BA5A6BA5CAEF5862A0DA33CD",
       "OriginalSha256": "A500BDDB7AD174A7DC9FF789F1E3AEBA446964465DF827A9CA718FB2C0CCA54A",
       "Origin": "project-owned-ui-node-scanner",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardContracts.ps1",
+      "Runtime": "GuardContracts.ps1",
+      "Sha256": "EF56EFD10CBBC637123B138267350E4BF374D24DD9F082FC52B3C29E0F1A1BBD",
+      "OriginalSha256": "EF56EFD10CBBC637123B138267350E4BF374D24DD9F082FC52B3C29E0F1A1BBD",
+      "Origin": "decoupling-phase1-shared-contracts",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardStateStore.ps1",
+      "Runtime": "GuardStateStore.ps1",
+      "Sha256": "5292AC617F4853701492DD2B5951DBA1FF08C8689D2F842D108A6832B8D9DF2E",
+      "OriginalSha256": "5292AC617F4853701492DD2B5951DBA1FF08C8689D2F842D108A6832B8D9DF2E",
+      "Origin": "decoupling-phase1-shared-contracts",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardModuleLoader.ps1",
+      "Runtime": "GuardModuleLoader.ps1",
+      "Sha256": "7FBBD2D6246DC37988CB90E3C912EA43F389E0CBDCF3B1E4E7BF48AA9D19C11A",
+      "OriginalSha256": "7334A51BBC8F38754ECDB0BA48D24B636E2623629E137EB0E00B0F7C5E39F3ED",
+      "Origin": "decoupling-phase1-shared-contracts",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardCoordination.ps1",
+      "Runtime": "GuardCoordination.ps1",
+      "Sha256": "ED8659DF1AB25858885D18C48CE087148207797DEC0487A1C79D72D7C729F721",
+      "OriginalSha256": "ED8659DF1AB25858885D18C48CE087148207797DEC0487A1C79D72D7C729F721",
+      "Origin": "decoupling-phase1-shared-contracts",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardQuery.ps1",
+      "Runtime": "GuardQuery.ps1",
+      "Sha256": "3784D30622F6DEEEBDC4280E86DF23041EDE566BFC06A77B10163C10E4AFD328",
+      "OriginalSha256": "21B09C495B53894FC8BB31CA738644AA537DAD0CA1F08AD5E1E35A734D1B8F1B",
+      "Origin": "decoupling-phase1-shared-contracts",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardEntryQuery.ps1",
+      "Runtime": "GuardEntryQuery.ps1",
+      "Sha256": "9F810A09FA1047A6397EDF4EDE790E892650797D04E0E1380A7F1C5702E32E8D",
+      "OriginalSha256": "9F810A09FA1047A6397EDF4EDE790E892650797D04E0E1380A7F1C5702E32E8D",
+      "Origin": "decoupling-phase1-shared-contracts",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardStateQuery.ps1",
+      "Runtime": "GuardStateQuery.ps1",
+      "Sha256": "E8A44AEA6AA73429886EF106D9B780BBEF80F6C2624EC69EA5297677EFA0803D",
+      "OriginalSha256": "67E8B23BAE20FBBBFE5D05B1EC126716C59A014999DC786AC69B82EB278E1144",
+      "Origin": "decoupling-phase3-state-query",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/proxy/GuardProxyQuery.ps1",
+      "Runtime": "GuardProxyQuery.ps1",
+      "Sha256": "E649C696D60C2775C33A45DA355ED7F91BF8EA32FBDA04C6EB784C272DF48DC9",
+      "OriginalSha256": "832604942859DDE4F0C0B3EB9D07275060BC62B288146A27B12642265DECE83C",
+      "Origin": "decoupling-phase4-proxy-query",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/continuity/GuardTaskControl.ps1",
+      "Runtime": "GuardTaskControl.ps1",
+      "Sha256": "9688947B55971C7973C5A0BA0362D5A24DBAEA69E6C51C92DA99E0733FE0C44B",
+      "OriginalSha256": "40BF7407D066088C80BA7C7E3233ADAA033A6BBEF445C798D931742FC116D65F",
+      "Origin": "decoupling-phase5-task-control",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/updates/GuardTrustPublisher.ps1",
+      "Runtime": "GuardTrustPublisher.ps1",
+      "Sha256": "6FD608BF5CD796EE102408D16A3B2DC9095D2874728A571938E0EA4EB9837B59",
+      "OriginalSha256": "DAF8BFC13D31BAB6ED8C1A245DF32EAA25F414B44377B8604A667B0F8489203F",
+      "Origin": "decoupling-phase5-trust-publisher",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "scripts/Get-DependencyEvidence.ps1",
+      "Runtime": "Get-DependencyEvidence.ps1",
+      "Sha256": "A75DA2B4EED72731656301029A04CC540F084D226AF136CD55EE800CDA73EEE5",
+      "OriginalSha256": "934AB8C6C549DD54D7235DF39A8654B96CFC88A97009009BA704C4A19E281BF1",
+      "Origin": "decoupling-phase0-dependency-evidence",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardBoundaryQuery.ps1",
+      "Runtime": "GuardBoundaryQuery.ps1",
+      "Sha256": "11A9D9A2B9D659E9C522F82D21EE26786B037C76FBE59DCDD062A91D3F99D345",
+      "OriginalSha256": "090E08557A5E726AF6C58D5DFE05F4ABA22BDB831DC78A2F5F9E2598C63A1CA1",
+      "Origin": "decoupling-boundary-query",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardMaintenanceQuery.ps1",
+      "Runtime": "GuardMaintenanceQuery.ps1",
+      "Sha256": "73E7CAA443CB577ED9BFAC7E3417BA4723BFD2C5E697A1412E653EC0DE7F76D8",
+      "OriginalSha256": "C067A9E0F8F5822F6D303D0276CDCBE0B16EC027E3BE10A44BD470897BF08C5F",
+      "Origin": "decoupling-maintenance-query",
+      "Transform": "new-module"
+    },
+    {
+      "Source": "src/core/GuardBoundaryEvidence.ps1",
+      "Runtime": "GuardBoundaryEvidence.ps1",
+      "Sha256": "93779D5768AF67E4A63B14208584CBB84D91208978BF03282647FB04793C8C69",
+      "OriginalSha256": "7E40A203B819CFDF57A42551A5CB1C9756FE81EB5FFF75DC78F8C73FD1121516",
+      "Origin": "decoupling-boundary-evidence",
       "Transform": "new-module"
     }
   ],

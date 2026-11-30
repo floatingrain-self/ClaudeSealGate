@@ -95,6 +95,7 @@ try{
  if(-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)){throw ('Guard settings missing: '+$settingsPath)}
  [ClaudeWatchLinkProbe]::Check($settingsPath,$false,131072)
  $settings=[IO.File]::ReadAllText($settingsPath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
+ $GuardMaintenanceQueryModuleHash=[string]$settings.GuardMaintenanceQueryModuleHash
  foreach($mod in @(
   @{Name='GuardContext.ps1';Field='GuardContextModuleHash'},
   @{Name='GuardRuntime.ps1';Field='GuardRuntimeModuleHash'},
@@ -105,7 +106,7 @@ try{
   $prop=$settings.PSObject.Properties[$mod.Field]
   $p=Join-Path $codePath $mod.Name
   $st=Open-WatchModuleStream $p $(if($prop){[string]$prop.Value}else{''})
-  try{. $p}finally{$st.Dispose()}
+  try{if($mod.Name -ceq 'SwitcherHealth.ps1'){. $p -MaintenanceTrustRoot $trustPath}else{. $p}}finally{$st.Dispose()}
  }
  if($isSeparated){
   $ctx=(New-ClaudeGuardBootstrapContext -CodeRoot $codePath -TrustRoot $trustPath -StateRoot $statePath -UserDataRoot $userPath).Context

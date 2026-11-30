@@ -7,7 +7,12 @@ Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase
 . (Join-Path $PSScriptRoot 'DashboardPaths.ps1')
 Set-StrictMode -Off  # UI models rely on loose script-variable semantics
 $ctx=New-DashboardPaths -InstallBase $InstallBase -CodeRoot $CodeRoot -TrustRoot $TrustRoot -StateRoot $StateRoot -UserDataRoot $UserDataRoot
-. (Resolve-DashboardPath $ctx 'SwitcherHealth.ps1')
+$settingsPath=Resolve-DashboardPath $ctx 'guard-settings.json'
+if(Test-Path -LiteralPath $settingsPath -PathType Leaf){
+ $preSettings=[IO.File]::ReadAllText($settingsPath,[Text.Encoding]::UTF8).TrimStart([char]0xFEFF)|ConvertFrom-Json
+ $GuardMaintenanceQueryModuleHash=[string]$preSettings.GuardMaintenanceQueryModuleHash
+}
+. (Resolve-DashboardPath $ctx 'SwitcherHealth.ps1') -MaintenanceTrustRoot ([string]$ctx['TrustRoot'])
 $BASE=[string]$ctx['StateRoot']
 $CORE=Resolve-DashboardPath $ctx 'claude-switch.ps1'
 $rootArgs=Get-DashboardRootArgs $ctx
@@ -17,6 +22,7 @@ $controls=@{}
 foreach($name in @('OverallStatus','LastUpdated','GuardHeadline','GuardSubline','CountHeadline','CountSubline','MainTabs','DetailColumn','OnlyAttention','CheckCards','DetailTitle','DetailState','DetailSummary','DetailEvidence','DetailMethod','DetailScope','DetailAction','DetailTime','HistoryLimited','HistoryAdmin','HistorySource','PolicyCurrent','LogEntries','RunProgress','RunMessage','CurrentAccount','BtnA','BtnB','BtnFix','BtnRefresh','BtnCancel','BtnFull','BtnFullForce','BtnExport','NodeCountText','NodeFitBadge','BtnNodeScan','NodeConfigLine','NodeTypeLine','NodeList','NodeEmpty','NodeGroupTitle','NodeGroupFit','NodeGroupMembers','NodeSourceLine','NodePickBox','NodePickName','BtnNodeRequest','NodeRiskPanel','NodeRiskAck','BtnNodeConfirm','BtnNodeCancel','NodeChangeResult')){$controls[$name]=$win.FindName($name)}
 $controls.ActionOutcome=$win.FindName('ActionOutcome');$controls.BtnCardAction=$win.FindName('BtnCardAction');$controls.BtnProxySettings=$win.FindName('BtnProxySettings')
 $controls.EmptyState=$win.FindName('EmptyState');$controls.BtnTheme=$win.FindName('BtnTheme');$controls.OverallStatusBadge=$win.FindName('OverallStatusBadge');$controls.DetailStateBadge=$win.FindName('DetailStateBadge');$controls.GuardAccentBar=$win.FindName('GuardAccentBar');$controls.NodeFitPill=$win.FindName('NodeFitPill')
+$controls.ThemeIconPath=$win.FindName('ThemeIconPath');$controls.OverallStatusDot=$win.FindName('OverallStatusDot');$controls.IdleDivider=$win.FindName('IdleDivider')
 $script:QueuedAction=$null;$script:PendingRepair=$null;$script:WorkerCosts=New-Object Collections.Generic.List[object]
 $script:Records=@(Get-DashboardDefinitions|ForEach-Object {New-DashboardRecord $_.Id 'pending' '等待采集' '' @() 'local'})
 $script:CurrentJob=$null;$script:ActionJob=$null;$script:SelectedId='guard';$script:Closing=$false;$script:GuardJob=$null;$script:LastWatch=[datetime]::MinValue;$script:LastLocal=[datetime]::MinValue;$script:LastLog=[datetime]::MinValue
@@ -34,14 +40,42 @@ public sealed class DashboardCard:INotifyPropertyChanged{
  string _StateLabel;public string StateLabel{get{return _StateLabel;}set{if(_StateLabel!=value){_StateLabel=value;Changed("StateLabel");}}}
  string _Color;public string Color{get{return _Color;}set{if(_Color!=value){_Color=value;Changed("Color");}}}
  string _Value;public string Value{get{return _Value;}set{if(_Value!=value){_Value=value;Changed("Value");}}}
+ string _ValueColor;public string ValueColor{get{return _ValueColor;}set{if(_ValueColor!=value){_ValueColor=value;Changed("ValueColor");}}}
+ string _BadgeBg;public string BadgeBg{get{return _BadgeBg;}set{if(_BadgeBg!=value){_BadgeBg=value;Changed("BadgeBg");}}}
  string _ActionLabel;public string ActionLabel{get{return _ActionLabel;}set{if(_ActionLabel!=value){_ActionLabel=value;Changed("ActionLabel");}}}
  string _ActionHint;public string ActionHint{get{return _ActionHint;}set{if(_ActionHint!=value){_ActionHint=value;Changed("ActionHint");}}}
  string _ActionBackground;public string ActionBackground{get{return _ActionBackground;}set{if(_ActionBackground!=value){_ActionBackground=value;Changed("ActionBackground");}}}
+ string _ActionForeground;public string ActionForeground{get{return _ActionForeground;}set{if(_ActionForeground!=value){_ActionForeground=value;Changed("ActionForeground");}}}
  string _DisplayTime;public string DisplayTime{get{return _DisplayTime;}set{if(_DisplayTime!=value){_DisplayTime=value;Changed("DisplayTime");}}}
  bool _ActionEnabled;public bool ActionEnabled{get{return _ActionEnabled;}set{if(_ActionEnabled!=value){_ActionEnabled=value;Changed("ActionEnabled");}}}
 }
 '@
 }
+if(-not ('ClaudeGuardDwm' -as [type])){Add-Type -TypeDefinition @'
+using System;using System.Runtime.InteropServices;
+public static class ClaudeGuardDwm{
+ [DllImport("dwmapi.dll",PreserveSig=true)]
+ private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int attrValue,int attrSize);
+ [DllImport("dwmapi.dll",PreserveSig=true)]
+ private static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref uint attrValue,int attrSize);
+ public static void ApplyChrome(IntPtr hwnd,bool dark,uint captionBgr,uint textBgr,uint borderBgr){
+  if(hwnd==IntPtr.Zero){return;}
+  try{
+   int d=dark?1:0;
+   DwmSetWindowAttribute(hwnd,20,ref d,4);
+   DwmSetWindowAttribute(hwnd,35,ref captionBgr,4);
+   DwmSetWindowAttribute(hwnd,36,ref textBgr,4);
+   DwmSetWindowAttribute(hwnd,34,ref borderBgr,4);
+  }catch{}
+ }
+}
+'@
+}
+$script:HasNotoSC=$false
+try{foreach($ff in [Windows.Media.Fonts]::SystemFontFamilies){if($ff.Source -ceq 'Noto Sans SC'){$script:HasNotoSC=$true;break}}}catch{}
+$script:UiEmphasisWeight=if($script:HasNotoSC){[Windows.FontWeights]::Medium}else{[Windows.FontWeights]::SemiBold}
+$win.Resources.set_Item('UiHeadingWeight',$script:UiEmphasisWeight)
+$win.Resources.set_Item('UiEmphasisWeight',$script:UiEmphasisWeight)
 $script:CardIndex=@{}
 $cards=New-Object Collections.ObjectModel.ObservableCollection[Object]
 $view=[Windows.Data.CollectionViewSource]::GetDefaultView($cards);$view.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription('Group')));$controls.CheckCards.ItemsSource=$view
@@ -67,68 +101,97 @@ $script:CurrentTheme='light'
 $script:Themes=@{
  light=@{
   ButtonLabel='深色模式'
-  ProgressStart='#1A73E8'; ProgressEnd='#4285F4'
-  CardActionBg=@{normal='#F1F3F4';warn='#FEF7E0';fail='#FCE8E6'}
+  ThemeTip='切换到深色模式'
+  ThemeIconData='M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'
+  ProgressStart='#0B57D0'; ProgressEnd='#4285F4'
+  CardActionBg=@{normal='Transparent';warn='#FEF7E0';fail='#FCE8E6'}
   Brushes=@{
-   CanvasBrush='#F8F9FA'; SurfaceBrush='#FFFFFF'; SurfaceCardHoverBrush='#FAFBFC'; SurfaceElevatedBrush='#F1F3F4'
-   SurfaceHoverBrush='#E8EAED'; SurfacePressedBrush='#DDE1E6'; SurfaceSelectedBrush='#EDF3FE'; SurfaceRecessedBrush='#F8F9FA'
-   BorderBrush='#E0E3E7'; BorderHoverBrush='#BDC1C6'; DividerBrush='#E8EAED'; PillBorderBrush='#DADCE0'
-   ThumbBrush='#DADCE0'; ThumbHoverBrush='#BDC1C6'; ThumbDragBrush='#9AA0A6'
-   CheckBoxBgBrush='#FFFFFF'; CheckBoxBorderBrush='#80868B'
-   TextPrimaryBrush='#1F1F1F'; TextSecondaryBrush='#444746'; MutedBrush='#5F6368'; SubtleBrush='#747775'
-   AccentBrush='#1A73E8'; AccentHoverBrush='#1765CC'; AccentPressedBrush='#1557B0'; AccentSoftBrush='#1A73E8'; AccentBgBrush='#E8F0FE'; AccentBorderBrush='#D2E3FC'; PrimaryBorderBrush='#1A73E8'
-   SecondaryBgBrush='#F1F3F4'; SecondaryBorderBrush='#DADCE0'; SecondaryHoverBgBrush='#E8EAED'; SecondaryHoverBorderBrush='#BDC1C6'; SecondaryPressedBgBrush='#DDE1E6'
-   GhostHoverBgBrush='#F1F3F4'; GhostPressedBgBrush='#E8EAED'
-   DangerBgBrush='#D93025'; DangerHoverBgBrush='#C5221F'; DangerPressedBgBrush='#A50E0E'; DangerBorderBrush='#D93025'
-   PassBrush='#137333'; PassBgBrush='#E6F4EA'; PassBorderBrush='#CEEAD6'
-   WarnBrush='#B06000'; WarnBgBrush='#FEF7E0'; WarnBorderBrush='#FEEFC3'
-   FailBrush='#C5221F'; FailBgBrush='#FCE8E6'; FailBorderBrush='#FAD2CF'
-   InfoBrush='#1967D2'; InfoBgBrush='#E8F0FE'; InfoBorderBrush='#D2E3FC'
-   ProgressTrackBrush='#E8EAED'
+   CanvasBrush='#F8F9FA'; SurfaceBrush='#FFFFFF'; SurfaceTonalBrush='#F0F4F9'; SurfaceCardHoverBrush='#FAFCFF'; SurfaceElevatedBrush='#EEF2F7'
+   SurfaceHoverBrush='#E8EDF5'; SurfacePressedBrush='#DCE4F0'; SurfaceSelectedBrush='#EDF4FF'; SurfaceRecessedBrush='#F4F6FA'
+   StateLayerBrush='#1F1F1F'; PrimaryStateLayerBrush='#FFFFFF'; FocusRingBrush='#0B57D0'
+   BorderBrush='#E3E6EC'; BorderHoverBrush='#C2CAD6'; DividerBrush='#E7EAF0'; PillBorderBrush='#D6DCE5'
+   ThumbBrush='#D2D6DC'; ThumbHoverBrush='#B0B7C0'; ThumbDragBrush='#8E96A0'
+   CheckBoxBgBrush='#FFFFFF'; CheckBoxBorderBrush='#747775'
+   TextPrimaryBrush='#1F1F1F'; TextSecondaryBrush='#444746'; MutedBrush='#5F6368'; SubtleBrush='#6E7379'
+   AccentBrush='#0B57D0'; AccentHoverBrush='#0842A0'; AccentPressedBrush='#06327A'; PrimaryForegroundBrush='#FFFFFF'
+   AccentSoftBrush='#0B57D0'; AccentBgBrush='#D3E3FD'; AccentOnContainerBrush='#041E49'; AccentBorderBrush='#B8D2FA'; PrimaryBorderBrush='#0B57D0'
+   TonalHoverBgBrush='#C2D7FC'; TonalPressedBgBrush='#AEC9FA'
+   SecondaryBgBrush='#F0F4F9'; SecondaryBorderBrush='#D6DCE5'; SecondaryHoverBgBrush='#E4ECF7'; SecondaryHoverBorderBrush='#BCC6D4'; SecondaryPressedBgBrush='#D7E2F2'
+   GhostHoverBgBrush='#EEF2F7'; GhostPressedBgBrush='#E2E8F0'
+   DangerBgBrush='#B3261E'; DangerHoverBgBrush='#9B1E17'; DangerPressedBgBrush='#801812'; DangerBorderBrush='#B3261E'; DangerForegroundBrush='#FFFFFF'
+   PassBrush='#146C2E'; PassBgBrush='#E6F4EA'; PassBorderBrush='#C4E5CE'
+   WarnBrush='#9A5B00'; WarnBgBrush='#FEF7E0'; WarnBorderBrush='#FBE4A4'
+   FailBrush='#B3261E'; FailBgBrush='#FCE8E6'; FailBorderBrush='#F6C7C2'
+   InfoBrush='#0B57D0'; InfoBgBrush='#E8F0FE'; InfoBorderBrush='#C7DCFC'
+   ProgressTrackBrush='#E3E8F0'
   }
   States=@{
-   pass=@{fg='#137333';bg='#E6F4EA';bd='#CEEAD6'}
-   warn=@{fg='#B06000';bg='#FEF7E0';bd='#FEEFC3'}
-   fail=@{fg='#C5221F';bg='#FCE8E6';bd='#FAD2CF'}
-   unknown=@{fg='#5F6368';bg='#F1F3F4';bd='#DADCE0'}
-   info=@{fg='#1967D2';bg='#E8F0FE';bd='#D2E3FC'}
-   pending=@{fg='#7627BB';bg='#F3E8FD';bd='#E9D2FD'}
-   cancelled=@{fg='#5F6368';bg='#F1F3F4';bd='#DADCE0'}
-   stale=@{fg='#B06000';bg='#FEF7E0';bd='#FEEFC3'}
+   pass=@{fg='#146C2E';bg='#E6F4EA';bd='#C4E5CE'}
+   warn=@{fg='#9A5B00';bg='#FEF7E0';bd='#FBE4A4'}
+   fail=@{fg='#B3261E';bg='#FCE8E6';bd='#F6C7C2'}
+   unknown=@{fg='#5F6368';bg='#EEF2F7';bd='#D6DCE5'}
+   info=@{fg='#0B57D0';bg='#E8F0FE';bd='#C7DCFC'}
+   pending=@{fg='#6B3FA0';bg='#F3E8FD';bd='#E0C8FA'}
+   cancelled=@{fg='#5F6368';bg='#EEF2F7';bd='#D6DCE5'}
+   stale=@{fg='#9A5B00';bg='#FEF7E0';bd='#FBE4A4'}
   }
  }
  dark=@{
   ButtonLabel='浅色模式'
-  ProgressStart='#4B7BF5'; ProgressEnd='#79A8FF'
-  CardActionBg=@{normal='#21252E';warn='#292318';fail='#2C1E22'}
+  ThemeTip='切换到浅色模式'
+  ThemeIconData='M12 4V2 M12 22v-2 M4.93 4.93 3.51 3.51 M20.49 20.49l-1.42-1.42 M2 12h2 M20 12h2 M4.93 19.07l-1.42 1.42 M20.49 3.51l-1.42 1.42 M12 8a4 4 0 1 0 0 8 4 4 0 1 0 0-8Z'
+  ProgressStart='#8AB4F8'; ProgressEnd='#C2E7FF'
+  CardActionBg=@{normal='Transparent';warn='#2A2312';fail='#32191A'}
   Brushes=@{
-   CanvasBrush='#111215'; SurfaceBrush='#17191E'; SurfaceCardHoverBrush='#1B1E25'; SurfaceElevatedBrush='#1E2129'
-   SurfaceHoverBrush='#252933'; SurfacePressedBrush='#1A1D25'; SurfaceSelectedBrush='#1D2230'; SurfaceRecessedBrush='#121419'
-   BorderBrush='#252932'; BorderHoverBrush='#3A404F'; DividerBrush='#222630'; PillBorderBrush='#2C3240'
-   ThumbBrush='#333845'; ThumbHoverBrush='#4D5566'; ThumbDragBrush='#636D82'
-   CheckBoxBgBrush='#1D2028'; CheckBoxBorderBrush='#3A4150'
-   TextPrimaryBrush='#ECEFF4'; TextSecondaryBrush='#B4BCC8'; MutedBrush='#858E9E'; SubtleBrush='#727B8B'
-   AccentBrush='#4B7BF5'; AccentHoverBrush='#5D89FA'; AccentPressedBrush='#3B68DC'; AccentSoftBrush='#7FA8FF'; AccentBgBrush='#172236'; AccentBorderBrush='#283C61'; PrimaryBorderBrush='#5D89FA'
-   SecondaryBgBrush='#20242D'; SecondaryBorderBrush='#2D3340'; SecondaryHoverBgBrush='#282D38'; SecondaryHoverBorderBrush='#40485A'; SecondaryPressedBgBrush='#1A1D25'
-   GhostHoverBgBrush='#1D2028'; GhostPressedBgBrush='#17191E'
-   DangerBgBrush='#C94A4E'; DangerHoverBgBrush='#D95B5F'; DangerPressedBgBrush='#B23B3F'; DangerBorderBrush='#D95B5F'
-   PassBrush='#4CC38A'; PassBgBrush='#14261F'; PassBorderBrush='#213D31'
-   WarnBrush='#E2A94B'; WarnBgBrush='#261F13'; WarnBorderBrush='#3F321E'
-   FailBrush='#EA6A6E'; FailBgBrush='#291619'; FailBorderBrush='#472429'
-   InfoBrush='#79A8F6'; InfoBgBrush='#162235'; InfoBorderBrush='#263A59'
-   ProgressTrackBrush='#1F232C'
+   CanvasBrush='#131314'; SurfaceBrush='#1E1F20'; SurfaceTonalBrush='#282A2C'; SurfaceCardHoverBrush='#252628'; SurfaceElevatedBrush='#282A2C'
+   SurfaceHoverBrush='#313336'; SurfacePressedBrush='#3A3D41'; SurfaceSelectedBrush='#1D2A3D'; SurfaceRecessedBrush='#18191A'
+   StateLayerBrush='#E3E3E3'; PrimaryStateLayerBrush='#062E6F'; FocusRingBrush='#A8C7FA'
+   BorderBrush='#313336'; BorderHoverBrush='#4B4E53'; DividerBrush='#2C2E30'; PillBorderBrush='#3C4043'
+   ThumbBrush='#44474A'; ThumbHoverBrush='#5F6368'; ThumbDragBrush='#7A7F85'
+   CheckBoxBgBrush='#1E1F20'; CheckBoxBorderBrush='#8E918F'
+   TextPrimaryBrush='#E3E3E3'; TextSecondaryBrush='#C4C7C5'; MutedBrush='#9AA0A6'; SubtleBrush='#8A9096'
+   AccentBrush='#A8C7FA'; AccentHoverBrush='#BDD6FF'; AccentPressedBrush='#8AB4F8'; PrimaryForegroundBrush='#062E6F'
+   AccentSoftBrush='#A8C7FA'; AccentBgBrush='#004A77'; AccentOnContainerBrush='#C2E7FF'; AccentBorderBrush='#1A5C8C'; PrimaryBorderBrush='#A8C7FA'
+   TonalHoverBgBrush='#085A8C'; TonalPressedBgBrush='#0A68A0'
+   SecondaryBgBrush='#282A2C'; SecondaryBorderBrush='#3C4043'; SecondaryHoverBgBrush='#313336'; SecondaryHoverBorderBrush='#52565B'; SecondaryPressedBgBrush='#3A3D41'
+   GhostHoverBgBrush='#282A2C'; GhostPressedBgBrush='#313336'
+   DangerBgBrush='#F2B8B5'; DangerHoverBgBrush='#F6CBC8'; DangerPressedBgBrush='#E99E9A'; DangerBorderBrush='#F2B8B5'; DangerForegroundBrush='#601410'
+   PassBrush='#6DD58C'; PassBgBrush='#15291E'; PassBorderBrush='#224230'
+   WarnBrush='#FCD663'; WarnBgBrush='#2A2312'; WarnBorderBrush='#473A1B'
+   FailBrush='#F2B8B5'; FailBgBrush='#32191A'; FailBorderBrush='#53292B'
+   InfoBrush='#A8C7FA'; InfoBgBrush='#182538'; InfoBorderBrush='#283E5E'
+   ProgressTrackBrush='#2C2E30'
   }
   States=@{
-   pass=@{fg='#4CC38A';bg='#14261F';bd='#213D31'}
-   warn=@{fg='#E2A94B';bg='#261F13';bd='#3F321E'}
-   fail=@{fg='#EA6A6E';bg='#291619';bd='#472429'}
-   unknown=@{fg='#8E96A4';bg='#1E222B';bd='#2D323E'}
-   info=@{fg='#79A8F6';bg='#162235';bd='#263A59'}
-   pending=@{fg='#A78BFA';bg='#201B32';bd='#362D54'}
-   cancelled=@{fg='#8E96A4';bg='#1E222B';bd='#2D323E'}
-   stale=@{fg='#E2A94B';bg='#261F13';bd='#3F321E'}
+   pass=@{fg='#6DD58C';bg='#15291E';bd='#224230'}
+   warn=@{fg='#FCD663';bg='#2A2312';bd='#473A1B'}
+   fail=@{fg='#F2B8B5';bg='#32191A';bd='#53292B'}
+   unknown=@{fg='#9AA0A6';bg='#282A2C';bd='#3C4043'}
+   info=@{fg='#A8C7FA';bg='#182538';bd='#283E5E'}
+   pending=@{fg='#D0BCFF';bg='#261F38';bd='#3E325C'}
+   cancelled=@{fg='#9AA0A6';bg='#282A2C';bd='#3C4043'}
+   stale=@{fg='#FCD663';bg='#2A2312';bd='#473A1B'}
   }
  }
+}
+function ConvertTo-ColorRef([string]$Hex){
+ $h=$Hex.TrimStart('#')
+ [uint32](([Convert]::ToUInt32($h.Substring(4,2),16) -shl 16) -bor ([Convert]::ToUInt32($h.Substring(2,2),16) -shl 8) -bor [Convert]::ToUInt32($h.Substring(0,2),16))
+}
+function Apply-WindowChrome{
+ try{
+  $hwnd=(New-Object Windows.Interop.WindowInteropHelper($win)).Handle
+  if($hwnd -eq [IntPtr]::Zero){return}
+  $t=$script:Themes[$script:CurrentTheme]
+  [ClaudeGuardDwm]::ApplyChrome($hwnd,($script:CurrentTheme -ceq 'dark'),(ConvertTo-ColorRef $t.Brushes.CanvasBrush),(ConvertTo-ColorRef $t.Brushes.TextPrimaryBrush),(ConvertTo-ColorRef $t.Brushes.BorderBrush))
+ }catch{}
+}
+function Apply-DpiTextMode{
+ try{
+  $dpi=[Windows.Media.VisualTreeHelper]::GetDpi($win)
+  $mode=if($dpi.DpiScaleX -le 1.05){[Windows.Media.TextFormattingMode]::Display}else{[Windows.Media.TextFormattingMode]::Ideal}
+  [Windows.Media.TextOptions]::SetTextFormattingMode($win,$mode)
+ }catch{}
 }
 function Get-ThemeColor([string]$State){
  $t=$script:Themes[$script:CurrentTheme]
@@ -139,7 +202,8 @@ function Set-StatusPill($Border,$TextBlock,[string]$State){
  $t=$script:Themes[$script:CurrentTheme]
  $s=$t.States[$State]; if(-not $s){$s=$t.States['unknown']}
  if($TextBlock){$TextBlock.Foreground=$s.fg}
- if($Border){$Border.Background=$s.bg;$Border.BorderBrush=$s.bd}
+ if($Border){$Border.Background=$s.bg;$Border.BorderBrush='Transparent'}
+ if($Border -eq $controls.OverallStatusBadge -and $controls.OverallStatusDot){$controls.OverallStatusDot.Background=$s.fg}
 }
 function Apply-Theme([string]$Name,[switch]$NoRefresh){
  $resolved=if($Name -ceq 'dark'){'dark'}else{'light'}
@@ -148,14 +212,20 @@ function Apply-Theme([string]$Name,[switch]$NoRefresh){
  foreach($kv in $t.Brushes.GetEnumerator()){
   $c=[Windows.Media.ColorConverter]::ConvertFromString([string]$kv.Value)
   $b=New-Object Windows.Media.SolidColorBrush $c
+  if($b.CanFreeze){$b.Freeze()}
   $win.Resources.set_Item($kv.Key,$b.psobject.BaseObject)
  }
  $grad=New-Object Windows.Media.LinearGradientBrush
  $grad.StartPoint=New-Object Windows.Point(0,0);$grad.EndPoint=New-Object Windows.Point(1,0)
  $grad.GradientStops.Add((New-Object Windows.Media.GradientStop ([Windows.Media.ColorConverter]::ConvertFromString($t.ProgressStart)),0))
  $grad.GradientStops.Add((New-Object Windows.Media.GradientStop ([Windows.Media.ColorConverter]::ConvertFromString($t.ProgressEnd)),1))
+ if($grad.CanFreeze){$grad.Freeze()}
  $win.Resources.set_Item('ProgressIndicatorBrush',$grad.psobject.BaseObject)
- if($controls.BtnTheme){$controls.BtnTheme.Content=$t.ButtonLabel}
+ if($controls.ThemeIconPath){
+  $controls.ThemeIconPath.Data=[Windows.Media.Geometry]::Parse($t.ThemeIconData)
+  if($controls.BtnTheme){$controls.BtnTheme.ToolTip=$t.ThemeTip}
+ }elseif($controls.BtnTheme){$controls.BtnTheme.Content=$t.ButtonLabel}
+ Apply-WindowChrome
  # 切主题后必须按新主题重新解析已显示反馈的颜色：ActionOutcome 之前存的是上一主题的
  # 静态色值，不重解析就会残留旧色（深色背景上留着浅色文字）。
  if($controls.ActionOutcome -and $controls.ActionOutcome.Visibility -eq 'Visible'){
@@ -215,10 +285,17 @@ function Refresh-Display {
         $card=$script:CardIndex[$r.Id]
         foreach($name in @('Id','Group','Title','State','StateLabel','Value')){$card.$name=[string]$r.$name}
         $cardThemeState=if($r.State -eq 'stale' -and $r.ObservedState -eq 'fail'){'fail'}else{[string]$r.State}
-        $card.Color=Get-ThemeColor $cardThemeState
-        $acBg=$script:Themes[$script:CurrentTheme].CardActionBg
+        $t=$script:Themes[$script:CurrentTheme]
+        $cardStateObj=$t.States[$cardThemeState]; if(-not $cardStateObj){$cardStateObj=$t.States['unknown']}
+        $card.Color=$cardStateObj.fg
+        $card.ValueColor=if($cardThemeState -in @('fail','warn','stale','pending')){$cardStateObj.fg}else{$t.Brushes.TextSecondaryBrush}
+        $card.BadgeBg=if($cardThemeState -in @('fail','warn','stale','pending')){$cardStateObj.bg}else{'Transparent'}
+        $acBg=$t.CardActionBg
         $card.ActionLabel=$a.Label;$card.ActionEnabled= -not [bool]($script:CurrentJob -or $script:ActionJob -or $script:QueuedAction)
-        $card.ActionHint=$r.NextAction;$card.ActionBackground=if($cardThemeState -eq 'fail'){$acBg.fail}elseif($r.State -in @('warn','stale')){$acBg.warn}else{$acBg.normal};$card.DisplayTime=(Local-Time $r.CheckedUtc).Split(' ')[-1]
+        $card.ActionHint=$r.NextAction
+        $card.ActionBackground=if($cardThemeState -eq 'fail'){$acBg.fail}elseif($r.State -in @('warn','stale')){$acBg.warn}else{$acBg.normal}
+        $card.ActionForeground=if($cardThemeState -eq 'fail'){$t.States.fail.fg}elseif($r.State -in @('warn','stale')){$t.States.warn.fg}else{$t.Brushes.AccentSoftBrush}
+        $card.DisplayTime=(Local-Time $r.CheckedUtc).Split(' ')[-1]
         $visible.Add($card)
     }
     $membershipChanged=$false
@@ -234,15 +311,18 @@ function Refresh-Display {
     if($selected){$controls.CheckCards.SelectedItem=$selected}
     Show-Detail $script:SelectedId
     $s=Get-DashboardSummary $script:Records
-    $controls.CountHeadline.Text="$($s.Pass) 项通过 / 14"
-    $controls.CountSubline.Text="$($s.Warn) 关注 · $($s.Fail) 失败 · $($s.Unknown) 未验证 · $($s.Info) 信息"
+    $controls.CountHeadline.Text="$($s.Pass) / 14 通过"
+    $controls.CountSubline.Text="$($s.Warn) 关注 · $($s.Fail) 失败 · $($s.Unknown) 未验证"
     $controls.RunProgress.Value=$s.Completed
+    $showProg=[bool]($script:CurrentJob -or $script:ActionJob -or $s.Pending -gt 0)
+    $controls.RunProgress.Visibility=if($showProg){'Visible'}else{'Collapsed'}
+    if($controls.IdleDivider){$controls.IdleDivider.Visibility=if($showProg){'Collapsed'}else{'Visible'}}
     $g=Get-DashboardDisplayRecord (@($script:Records|Where-Object Id -eq 'guard')|Select-Object -First 1)
     $controls.GuardHeadline.Text=if($g.State -eq 'pass'){'守护在线'}elseif($g.State -eq 'pending'){'正在核对'}else{'守护未确认'}
     $gThemeState=if($g.State -eq 'stale' -and $g.ObservedState -eq 'fail'){'fail'}else{[string]$g.State}
     $gColor=Get-ThemeColor $gThemeState
     if($controls.GuardAccentBar){$controls.GuardAccentBar.Background=$gColor}
-    $controls.GuardHeadline.Foreground=$gColor;$controls.GuardSubline.Text=$(if($g.State -eq 'stale'){'上次记录：'+$g.Value}else{$g.Value})
+    $controls.GuardHeadline.Foreground=if($gThemeState -eq 'pass'){$script:Themes[$script:CurrentTheme].Brushes.TextPrimaryBrush}else{$gColor};$controls.GuardSubline.Text=$(if($g.State -eq 'stale'){'上次记录：'+$g.Value}else{$g.Value})
     if($script:ActionJob -or $script:QueuedAction){$controls.OverallStatus.Text='正在处理';Set-StatusPill $controls.OverallStatusBadge $controls.OverallStatus 'pending'}
     elseif($script:CurrentJob){$controls.OverallStatus.Text='检测进行中';Set-StatusPill $controls.OverallStatusBadge $controls.OverallStatus 'pending'}
     elseif($s.Fail -gt 0){$controls.OverallStatus.Text='存在失败项';Set-StatusPill $controls.OverallStatusBadge $controls.OverallStatus 'fail'}
@@ -453,7 +533,7 @@ function Complete-RepairFeedback {
  if($script:PendingRepair){$action=$script:PendingRepair;$record=@($script:Records|Where-Object Id -eq $action.CheckId)|Select-Object -First 1;$feedback=Resolve-DashboardRepairFeedback $action $record;Set-ActionOutcome $feedback.Text $(if($feedback.Success){'pass'}else{'warn'});$script:PendingRepair=$null}
 }
 function Resize-Cards {
- $available=$controls.CheckCards.ActualWidth-34;if($available -le 0){return};$columns=if($available -ge 720){3}else{2};$width=[math]::Max(170,[math]::Floor($available/$columns)-10);$controls.CheckCards.Tag=$width
+ $available=$controls.CheckCards.ActualWidth-22;if($available -le 0){return};$columns=if($available -ge 690){3}else{2};$width=[math]::Max(180,[math]::Floor($available/$columns)-12);$controls.CheckCards.Tag=$width
  $nodes=New-Object Collections.Generic.Stack[object];$nodes.Push($controls.CheckCards)
  while($nodes.Count){$node=$nodes.Pop();if($node -is [Windows.Controls.ListBoxItem]){$node.Width=[double]$width};for($i=0;$i -lt [Windows.Media.VisualTreeHelper]::GetChildrenCount($node);$i++){$nodes.Push([Windows.Media.VisualTreeHelper]::GetChild($node,$i))}}
 }
@@ -895,8 +975,9 @@ function Read-DashboardTheme {
 }
 if(-not $initialTheme){try{$tv=Read-DashboardTheme;if($tv){$initialTheme=$tv}}catch{}}
 if(-not $initialTheme){$initialTheme='light'}
+$win.Add_SourceInitialized({Apply-WindowChrome;Apply-DpiTextMode})
 Apply-Theme $initialTheme -NoRefresh
- if($controls.BtnTheme){$controls.BtnTheme.Add_Click({$next=if($script:CurrentTheme -ceq 'light'){'dark'}else{'light'};Apply-Theme $next;try{Save-DashboardTheme $script:CurrentTheme}catch{}})}
+if($controls.BtnTheme){$controls.BtnTheme.Add_Click({$next=if($script:CurrentTheme -ceq 'light'){'dark'}else{'light'};Apply-Theme $next;try{Save-DashboardTheme $script:CurrentTheme}catch{}})}
 Load-History;Refresh-Logs;Update-NodePanel;Refresh-Display
 if($RenderOnly){
     $win.Width=$PreviewWidth;$win.Height=$PreviewHeight;$win.MinHeight=[math]::Min(600,$PreviewHeight);$win.MinWidth=[math]::Min(860,$PreviewWidth)

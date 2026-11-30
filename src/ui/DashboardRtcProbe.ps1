@@ -146,12 +146,22 @@ function New-DashboardRtcContext {
    $script:RtcSettingsPath=Join-Path $trustPath 'guard-settings.json';$script:RtcSettingsHash=(Get-FileHash -LiteralPath $script:RtcSettingsPath).Hash
    $script:RtcSettings=Get-Content -LiteralPath $script:RtcSettingsPath -Raw -Encoding UTF8|ConvertFrom-Json
    if($script:RtcSettings.Mode -cne 'Clash' -or $script:RtcSettings.ClashServiceMode -ne $true -or [int]$script:RtcSettings.ProxyPort -lt 1 -or [int]$script:RtcSettings.ProxyPort -gt 65535){throw 'Only the admitted dedicated proxy is supported'}
-   foreach($entry in @(@('SwitcherHealth.ps1','SwitcherHealthModuleHash'),@('ClashProxy.ps1','ClashModuleHash'),@('ClashService.ps1','ClashServiceModuleHash'),@('GuardBoundary.ps1','BoundaryModuleHash'))){
-    $path=Join-Path $codePath $entry[0];$handle=[IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);$script:RtcHandles.Add($handle)
-    if($script:RtcSettings.($entry[1]) -notmatch '^[A-Fa-f0-9]{64}$' -or (Get-FileHash -LiteralPath $path).Hash -cne $script:RtcSettings.($entry[1])){throw 'A protection module seal differs'}
-    . $path
+   $healthPath=Join-Path $codePath 'SwitcherHealth.ps1'
+   $healthHash=[string]$script:RtcSettings.SwitcherHealthModuleHash
+   if($healthHash -cnotmatch '^[A-Fa-f0-9]{64}$'){throw 'A protection module seal differs'}
+   $handle=[IO.File]::Open($healthPath,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);$script:RtcHandles.Add($handle)
+   $sha=[Security.Cryptography.SHA256]::Create();try{$actual=([BitConverter]::ToString($sha.ComputeHash($handle))).Replace('-','')}finally{$sha.Dispose()}
+   if($actual -cne $healthHash){throw 'A protection module seal differs'}
+   $handle.Position=0;$healthReader=New-Object IO.StreamReader($handle,[Text.Encoding]::UTF8,$true,$true);$healthText=$healthReader.ReadToEnd();$healthTokens=$null;$healthErrors=$null;$healthAst=[Management.Automation.Language.Parser]::ParseInput($healthText,$healthPath,[ref]$healthTokens,[ref]$healthErrors);if($healthErrors.Count){throw 'A protection module seal differs'}
+   $GuardMaintenanceQueryModuleHash=[string]$script:RtcSettings.GuardMaintenanceQueryModuleHash
+   . $healthAst.GetScriptBlock() -MaintenanceTrustRoot $trustPath
+   foreach($entry in @(@('ClashProxy.ps1','ClashModuleHash'),@('ClashService.ps1','ClashServiceModuleHash'),@('GuardBoundary.ps1','BoundaryModuleHash'))){
+    $path=Join-Path $codePath $entry[0]
+    try{$pinned=Get-ClaudePinnedModuleBlock $path ([string]$script:RtcSettings.($entry[1])) -CaseSensitiveHash}catch{throw 'A protection module seal differs'}
+    $script:RtcHandles.Add($pinned.Stream)
+    . $pinned.Block
    }
-   if($script:RtcSeparated){foreach($entry in @(@('GuardContext.ps1','GuardContextModuleHash'),@('GuardRuntime.ps1','GuardRuntimeModuleHash'),@('InstallBinding.ps1','InstallBindingModuleHash'))){$path=Join-Path $codePath $entry[0];$handle=[IO.File]::Open($path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read);$script:RtcHandles.Add($handle);$prop=$script:RtcSettings.PSObject.Properties[$entry[1]];$expected=if($prop){[string]$prop.Value}else{''};if($expected -notmatch '^[A-Fa-f0-9]{64}$' -or (Get-FileHash -LiteralPath $path).Hash -cne $expected){throw 'A context module seal differs'};. $path};$script:RtcGuardContext=(New-ClaudeGuardBootstrapContext -CodeRoot $codePath -TrustRoot $trustPath -StateRoot $statePath -UserDataRoot $userPath).Context}
+   if($script:RtcSeparated){foreach($entry in @(@('GuardContext.ps1','GuardContextModuleHash'),@('GuardRuntime.ps1','GuardRuntimeModuleHash'),@('InstallBinding.ps1','InstallBindingModuleHash'))){$path=Join-Path $codePath $entry[0];$prop=$script:RtcSettings.PSObject.Properties[$entry[1]];$expected=if($prop){[string]$prop.Value}else{''};try{$pinned=Get-ClaudePinnedModuleBlock $path $expected -CaseSensitiveHash}catch{throw 'A context module seal differs'};$script:RtcHandles.Add($pinned.Stream);. $pinned.Block};$script:RtcGuardContext=(New-ClaudeGuardBootstrapContext -CodeRoot $codePath -TrustRoot $trustPath -StateRoot $statePath -UserDataRoot $userPath).Context}
   }catch{foreach($handle in $script:RtcHandles){$handle.Dispose()};throw}
   Export-ModuleMember -Function @()
  }

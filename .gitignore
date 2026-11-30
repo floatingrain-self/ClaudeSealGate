@@ -53,3 +53,4 @@
 
 # Private handoff notes must not enter the public tree.
 /HANDOFF.md
+**/HANDOFF.md

@@ -16,6 +16,9 @@ $StateRoot=Assert-CGPlainPath $StateRoot
 if([string]$RuntimeRoot -cne [string]$CodeRoot){throw 'RuntimeRoot must equal CodeRoot'}
 $codeNorm=$CodeRoot.TrimEnd('\');$stateNorm=$StateRoot.TrimEnd('\')
 if($codeNorm -ine $stateNorm -and ($codeNorm.StartsWith($stateNorm+'\',[StringComparison]::OrdinalIgnoreCase) -or $stateNorm.StartsWith($codeNorm+'\',[StringComparison]::OrdinalIgnoreCase))){throw 'Separated CodeRoot and StateRoot must not be nested'}
+$compiler=Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if(-not(Test-Path -LiteralPath $compiler -PathType Leaf)){throw '.NET Framework 64-bit compiler unavailable'}
+Assert-CGPlainPath $compiler|Out-Null
 $output=Resolve-CGChild $script:CGProjectRoot ('.artifacts/packages/'+$PackageId)
 if(Test-Path -LiteralPath $output){throw 'Preserve existing package'}
 $candidateCompilePath=Join-Path $output ('build\ClaudeGuardWatchdogHost_'+$PackageId+'.exe')
@@ -26,11 +29,8 @@ foreach($row in $map.RuntimeFiles){$source=Resolve-CGChild $script:CGProjectRoot
 $watchHash=Get-CGHash (Join-Path $runtime 'Watch-ClaudeGuard.ps1')
 $quotedRoot=$RuntimeRoot.Replace('"','""')
 $quotedCode=$CodeRoot.Replace('"','""');$quotedState=$StateRoot.Replace('"','""')
-$binding='internal static class Bindings { internal const string CodeRoot=@"'+$quotedCode+'"; internal const string StateRoot=@"'+$quotedState+'"; internal const string ScriptSha256="'+$watchHash+'"; internal const int BudgetMs=44000; }'
+$binding='internal static class Bindings { internal const string CodeRoot=@"'+$quotedCode+'"; internal const string StateRoot=@"'+$quotedState+'"; internal const string ScriptSha256="'+$watchHash+'"; internal const int BudgetMs='+$map.Host.BudgetMs+'; }'
 $bindingPath=Join-Path $build 'Bindings.cs';[IO.File]::WriteAllText($bindingPath,$binding,(New-Object Text.UTF8Encoding $true))
-$compiler=Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if(-not(Test-Path -LiteralPath $compiler -PathType Leaf)){throw '.NET Framework 64-bit compiler unavailable'}
-Assert-CGPlainPath $compiler|Out-Null
 $hostPath=Join-Path $runtime $map.Host.Runtime
 $compiledPath=$candidateCompilePath
 $hostSource=Resolve-CGChild $script:CGProjectRoot $map.Host.Source
